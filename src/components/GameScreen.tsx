@@ -1,0 +1,254 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  detectFlourish,
+  withEdited,
+  withToggled,
+} from "@/lib/bingo";
+import { otherPlayer } from "@/lib/players";
+import type { Flourish, GamePayload } from "@/lib/types";
+import { BingoCard } from "./BingoCard";
+import { Countdown } from "./Countdown";
+import { Flourish as FlourishOverlay } from "./Flourish";
+import { SiteHeader } from "./SiteHeader";
+
+export function GameScreen({ initial }: { initial: GamePayload }) {
+  const router = useRouter();
+  const gameRef = useRef(initial);
+  const writing = useRef(0);
+  const requestId = useRef(0);
+  const [game, setGame] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [flourish, setFlourish] = useState<Flourish | null>(null);
+  const [clockOver, setClockOver] = useState(false);
+  const [tab, setTab] = useState<"mine" | "friend">("mine");
+  const [fadingPosition, setFadingPosition] = useState<number | null>(null);
+  const [shakingPosition, setShakingPosition] = useState<number | null>(null);
+
+  const publish = useCallback((next: GamePayload) => {
+    const nextFlourish = detectFlourish(gameRef.current, next);
+    gameRef.current = next;
+    setGame(next);
+    if (!nextFlourish) return;
+    setFlourish((current) => {
+      if (!current) return nextFlourish;
+      if (nextFlourish.kind === "blackout" && current.kind !== "blackout") {
+        return nextFlourish;
+      }
+      return current;
+    });
+  }, []);
+
+  const expire = useCallback(() => setClockOver(true), []);
+
+  useEffect(() => {
+    if (!flourish) return;
+    const ms = flourish.kind === "blackout" ? 6400 : 4200;
+    const id = window.setTimeout(() => setFlourish(null), ms);
+    return () => window.clearTimeout(id);
+  }, [flourish]);
+
+  useEffect(() => {
+    let stopped = false;
+    const pull = async () => {
+      if (stopped || document.hidden || writing.current > 0) return;
+      if (gameRef.current.seasonOver) return;
+      try {
+        const response = await fetch("/api/game", { cache: "no-store" });
+        if (!response.ok) return;
+        const next: unknown = await response.json();
+        if (stopped || writing.current > 0 || !isGamePayload(next)) return;
+        publish(next);
+      } catch {
+        // A missed poll keeps the last board.
+      }
+    };
+    const id = window.setInterval(() => void pull(), 3000);
+    const onVisibility = () => {
+      if (!document.hidden) void pull();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stopped = true;
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [publish]);
+
+  async function mutate(body: unknown, optimistic?: GamePayload): Promise<boolean> {
+    const snapshot = gameRef.current;
+    const id = ++requestId.current;
+    writing.current += 1;
+    setBusy(true);
+    if (optimistic) publish(optimistic);
+    try {
+      const next = await postJson("/api/card", body);
+      if (id === requestId.current) {
+        publish(next);
+        setError(null);
+      }
+      return true;
+    } catch (caught) {
+      if (id === requestId.current) {
+        publish(snapshot);
+        setError(caught instanceof Error ? caught.message : "Something went wrong.");
+      }
+      return false;
+    } finally {
+      writing.current -= 1;
+      if (id === requestId.current) setBusy(false);
+    }
+  }
+
+  const seasonOver = game.seasonOver || clockOver;
+  const friend = otherPlayer(game.me);
+  const lockedGame = seasonOver ? { ...game, seasonOver: true } : game;
+
+  return (
+    <div className="shell">
+      <SiteHeader>
+        <div className="who">
+          <Countdown endsAt={game.seasonEndsAt} onExpire={expire} />
+          <p className="player-name">{game.cards[game.me].displayName}</p>
+          <button
+            type="button"
+            className="pixel-btn ghost"
+            onClick={() => {
+              void fetch("/api/logout", { method: "POST" }).finally(() => router.refresh());
+            }}
+          >
+            Log out
+          </button>
+        </div>
+      </SiteHeader>
+
+      {seasonOver ? (
+        <section className="panel final-score" aria-label="Final score">
+          <h2>Final score</h2>
+          <p>
+            {game.cards.moe.displayName}: {scoreText(game.cards.moe.bingoCount, game.cards.moe.blackout)} · {game.cards.moe.markedCount}/16
+          </p>
+          <p>
+            {game.cards.hyeiin.displayName}: {scoreText(game.cards.hyeiin.bingoCount, game.cards.hyeiin.blackout)} · {game.cards.hyeiin.markedCount}/16
+          </p>
+        </section>
+      ) : null}
+
+      {error ? (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="tabs" role="tablist" aria-label="Cards">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "mine"}
+          className={tab === "mine" ? "pixel-btn gold" : "pixel-btn ghost"}
+          onClick={() => setTab("mine")}
+        >
+          My card
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "friend"}
+          className={tab === "friend" ? "pixel-btn gold" : "pixel-btn ghost"}
+          onClick={() => setTab("friend")}
+        >
+          {game.cards[friend].displayName}
+        </button>
+      </div>
+
+      <div className="boards" data-tab={tab}>
+        <BingoCard
+          card={lockedGame.cards[game.me]}
+          mine
+          seasonOver={seasonOver}
+          busy={busy}
+          fadingPosition={fadingPosition}
+          shakingPosition={shakingPosition}
+          onSave={async (texts) => mutate({ action: "save", texts })}
+          onShuffle={async (texts) => mutate({ action: "shuffle", texts })}
+          onEdit={(position, text) => {
+            void mutate(
+              { action: "edit", position, text },
+              withEdited(gameRef.current, position, text),
+            );
+          }}
+          onToggle={(position, done) => {
+            if (done) {
+              setFadingPosition(position);
+              window.setTimeout(() => {
+                setFadingPosition((current) => (current === position ? null : current));
+              }, 460);
+            } else {
+              setShakingPosition(position);
+              window.setTimeout(() => {
+                setShakingPosition((current) => (current === position ? null : current));
+              }, 380);
+            }
+            void mutate(
+              { action: "toggle", position },
+              withToggled(gameRef.current, position),
+            );
+          }}
+          onReset={() => mutate({ action: "reset" })}
+        />
+        <BingoCard
+          card={lockedGame.cards[friend]}
+          mine={false}
+          seasonOver={seasonOver}
+          busy={false}
+          fadingPosition={null}
+          shakingPosition={null}
+          onSave={async () => undefined}
+          onShuffle={async () => undefined}
+          onEdit={() => undefined}
+          onToggle={() => undefined}
+          onReset={async () => undefined}
+        />
+      </div>
+
+      {flourish ? (
+        <FlourishOverlay flourish={flourish} onDismiss={() => setFlourish(null)} />
+      ) : null}
+    </div>
+  );
+}
+
+function scoreText(bingoCount: number, blackout: boolean): string {
+  if (blackout) return "blackout";
+  if (bingoCount === 1) return "1 bingo";
+  return `${bingoCount} bingos`;
+}
+
+async function postJson(url: string, body: unknown): Promise<GamePayload> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data: unknown = await response.json().catch(() => null);
+  if (!response.ok || !isGamePayload(data)) {
+    const message =
+      isRecord(data) && typeof data.error === "string"
+        ? data.error
+        : "Something went wrong.";
+    throw new Error(message);
+  }
+  return data;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isGamePayload(value: unknown): value is GamePayload {
+  if (!isRecord(value)) return false;
+  return value.me === "moe" || value.me === "hyeiin";
+}

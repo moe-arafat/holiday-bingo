@@ -1,0 +1,284 @@
+import "server-only";
+import { randomInt } from "node:crypto";
+import { getDb } from "./db";
+import { GameError } from "./errors";
+import { GOAL_COUNT, parseGoalText } from "./goals";
+import { ensureMigrated } from "./migrate";
+import { displayName, PLAYER_IDS, type PlayerId } from "./players";
+import { scoreGoals, shufflePositions } from "./bingo";
+import { isSeasonOver, SEASON_ENDS_AT } from "./season";
+import type { CardView, GamePayload, Goal } from "./types";
+
+type CardRow = { user_id: string; shuffled: boolean };
+type GoalRow = {
+  user_id: string;
+  ordinal: number | string;
+  position: number | string | null;
+  text: string;
+  done: boolean;
+  done_at: Date | string | null;
+};
+type CountRow = { locked?: number | string | null; saved?: number | string | null; shuffled?: boolean | null };
+
+const ORDINALS = Array.from({ length: GOAL_COUNT }, (_, index) => index);
+
+export async function loadGame(me: PlayerId): Promise<GamePayload> {
+  await ensureMigrated();
+  const query = getDb();
+  const [cardRows, goalRows] = await Promise.all([
+    query<CardRow>("SELECT user_id, shuffled FROM cards"),
+    query<GoalRow>(
+      "SELECT user_id, ordinal, position, text, done, done_at FROM goals ORDER BY ordinal",
+    ),
+  ]);
+
+  const cards = {} as Record<PlayerId, CardView>;
+  for (const userId of PLAYER_IDS) {
+    const row = cardRows.find((card) => card.user_id === userId);
+    const goals = goalRows
+      .filter((goal) => goal.user_id === userId)
+      .map(toGoal);
+    cards[userId] = toCard(userId, Boolean(row?.shuffled), goals);
+  }
+
+  return {
+    me,
+    seasonEndsAt: SEASON_ENDS_AT,
+    seasonOver: isSeasonOver(),
+    cards,
+  };
+}
+
+export async function applyCardAction(
+  userId: PlayerId,
+  body: unknown,
+): Promise<GamePayload> {
+  if (!isRecord(body) || typeof body.action !== "string") {
+    throw new GameError("Bad request.", 400);
+  }
+  switch (body.action) {
+    case "save":
+      return saveDraft(userId, body.texts);
+    case "shuffle":
+      return shuffleCard(userId, body.texts);
+    case "edit":
+      return editGoal(userId, body.position, body.text);
+    case "toggle":
+      return toggleGoal(userId, body.position);
+    case "reset":
+      return resetCard(userId);
+    default:
+      throw new GameError("Bad request.", 400);
+  }
+}
+
+async function saveDraft(userId: PlayerId, value: unknown): Promise<GamePayload> {
+  assertSeasonOpen();
+  const texts = parseTexts(value, "draft");
+  const query = getDb();
+  const rows = await query<CountRow>(
+    `WITH upserted AS (
+       INSERT INTO goals (user_id, ordinal, text)
+       SELECT $1, t.ordinal, t.text
+       FROM unnest($2::int[], $3::text[]) AS t(ordinal, text)
+       WHERE EXISTS (
+         SELECT 1 FROM cards c WHERE c.user_id = $1 AND c.shuffled = FALSE
+       )
+       ON CONFLICT (user_id, ordinal)
+       DO UPDATE SET text = EXCLUDED.text
+       RETURNING 1
+     )
+     SELECT
+       (SELECT shuffled FROM cards WHERE user_id = $1) AS shuffled,
+       (SELECT COUNT(*)::int FROM upserted) AS saved`,
+    [userId, ORDINALS, texts],
+  );
+  assertWrite(rows, "Your card is already shuffled.");
+  return loadGame(userId);
+}
+
+async function shuffleCard(userId: PlayerId, value: unknown): Promise<GamePayload> {
+  assertSeasonOpen();
+  const texts = parseTexts(value, "final");
+  const positions = shufflePositions(
+    () => randomInt(0, 0x1_0000_0000) / 0x1_0000_0000,
+  );
+  const query = getDb();
+  const rows = await query<CountRow>(
+    `WITH locked AS (
+       UPDATE cards
+       SET shuffled = TRUE, updated_at = NOW()
+       WHERE user_id = $1 AND shuffled = FALSE
+       RETURNING user_id
+     ),
+     upserted AS (
+       INSERT INTO goals (user_id, ordinal, position, text, done, done_at)
+       SELECT $1, t.ordinal, t.position, t.text, FALSE, NULL
+       FROM unnest($2::int[], $3::int[], $4::text[]) AS t(ordinal, position, text)
+       WHERE EXISTS (SELECT 1 FROM locked)
+       ON CONFLICT (user_id, ordinal)
+       DO UPDATE SET
+         text = EXCLUDED.text,
+         position = EXCLUDED.position,
+         done = FALSE,
+         done_at = NULL
+       RETURNING 1
+     )
+     SELECT
+       (SELECT COUNT(*)::int FROM locked) AS locked,
+       (SELECT COUNT(*)::int FROM upserted) AS saved`,
+    [userId, ORDINALS, positions, texts],
+  );
+  const locked = asInt(rows[0]?.locked);
+  const saved = asInt(rows[0]?.saved);
+  if (locked !== 1) {
+    throw new GameError("Your card is already shuffled.", 409);
+  }
+  if (saved !== GOAL_COUNT) {
+    throw new GameError("Could not place the goals on the card.", 500);
+  }
+  return loadGame(userId);
+}
+
+async function editGoal(
+  userId: PlayerId,
+  positionValue: unknown,
+  textValue: unknown,
+): Promise<GamePayload> {
+  assertSeasonOpen();
+  const position = parsePosition(positionValue);
+  const parsed = parseGoalText(textValue);
+  if (!parsed.ok) throw new GameError(parsed.error, 400);
+  if (!parsed.text) throw new GameError("A goal cannot be empty.", 400);
+  const query = getDb();
+  const rows = await query(
+    `UPDATE goals
+     SET text = $3
+     WHERE user_id = $1 AND position = $2
+     RETURNING ordinal`,
+    [userId, position, parsed.text],
+  );
+  if (rows.length === 0) {
+    throw new GameError("That square is not on your shuffled card.", 409);
+  }
+  return loadGame(userId);
+}
+
+async function toggleGoal(
+  userId: PlayerId,
+  positionValue: unknown,
+): Promise<GamePayload> {
+  assertSeasonOpen();
+  const position = parsePosition(positionValue);
+  const query = getDb();
+  const rows = await query(
+    `UPDATE goals
+     SET
+       done = NOT done,
+       done_at = CASE WHEN NOT done THEN NOW() ELSE NULL END
+     WHERE user_id = $1 AND position = $2
+     RETURNING ordinal`,
+    [userId, position],
+  );
+  if (rows.length === 0) {
+    throw new GameError("That square is not on your shuffled card.", 409);
+  }
+  return loadGame(userId);
+}
+
+async function resetCard(userId: PlayerId): Promise<GamePayload> {
+  assertSeasonOpen();
+  const query = getDb();
+  await query(
+    `WITH deleted AS (
+       DELETE FROM goals WHERE user_id = $1 RETURNING 1
+     )
+     UPDATE cards
+     SET shuffled = FALSE, updated_at = NOW()
+     WHERE user_id = $1`,
+    [userId],
+  );
+  return loadGame(userId);
+}
+
+function assertSeasonOpen(): void {
+  if (isSeasonOver()) {
+    throw new GameError("The bingo is over. Cards are locked.", 403);
+  }
+}
+
+function parseTexts(value: unknown, mode: "draft" | "final"): string[] {
+  if (!Array.isArray(value) || value.length !== GOAL_COUNT) {
+    throw new GameError("A card needs exactly 16 goals.", 400);
+  }
+  return value.map((item, index) => {
+    const parsed = parseGoalText(item);
+    if (!parsed.ok) throw new GameError(parsed.error, 400);
+    if (mode === "final" && parsed.text.length === 0) {
+      throw new GameError(`Goal ${index + 1} is empty.`, 400);
+    }
+    return parsed.text;
+  });
+}
+
+function parsePosition(value: unknown): number {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value >= GOAL_COUNT
+  ) {
+    throw new GameError("That square is not on the card.", 400);
+  }
+  return value;
+}
+
+function assertWrite(rows: CountRow[], lockedMessage: string): void {
+  const row = rows[0];
+  if (!row || row.shuffled === null || row.shuffled === undefined) {
+    throw new GameError("The card table is not ready.", 500);
+  }
+  if (row.shuffled === true) {
+    throw new GameError(lockedMessage, 409);
+  }
+  if (asInt(row.saved) !== GOAL_COUNT) {
+    throw new GameError("Could not save the goals.", 500);
+  }
+}
+
+function toGoal(row: GoalRow): Goal {
+  return {
+    ordinal: asInt(row.ordinal),
+    position: row.position === null ? null : asInt(row.position),
+    text: row.text,
+    done: row.done === true,
+    doneAt: asIso(row.done_at),
+  };
+}
+
+function toCard(userId: PlayerId, shuffled: boolean, goals: Goal[]): CardView {
+  return {
+    userId,
+    displayName: displayName(userId),
+    shuffled,
+    goals,
+    ...scoreGoals(goals),
+  };
+}
+
+function asInt(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (typeof value === "string") return Number(value);
+  return 0;
+}
+
+function asIso(value: Date | string | null): string | null {
+  if (value === null) return null;
+  if (value instanceof Date) return value.toISOString();
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
