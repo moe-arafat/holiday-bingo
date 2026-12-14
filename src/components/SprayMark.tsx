@@ -2,7 +2,11 @@
 
 import { useEffect, useRef } from "react";
 
-const COLORS = ["#9d1024", "#d7263d", "#7a0d18", "#e85d4c", "#5c0a14"];
+const GOLD = "#f2c14e";
+const HIGHLIGHT = "#ffe9a8";
+const DARK_GOLD = "#b8862a";
+const OUTLINE = "#1f6b3a";
+const SPARKLE = ["#ffe9a8", "#f7fbff", "#f2c14e"] as const;
 
 export function paintSeed(userId: string, position: number): number {
   let hash = 2166136261;
@@ -30,7 +34,7 @@ export function SprayMark({
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     const started = performance.now();
-    const duration = reduce ? 0 : 720;
+    const duration = reduce ? 0 : 680;
 
     const draw = (now: number) => {
       const rect = parent.getBoundingClientRect();
@@ -46,7 +50,7 @@ export function SprayMark({
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.imageSmoothingEnabled = false;
       const progress = duration === 0 ? 1 : Math.min(1, (now - started) / duration);
-      paint(context, width, height, seed, progress);
+      paint(context, width, height, seed, progress, reduce);
       if (progress < 1) frame = requestAnimationFrame(draw);
     };
 
@@ -69,76 +73,97 @@ function paint(
   height: number,
   seed: number,
   progress: number,
+  reduce: boolean,
 ) {
   const random = mulberry32(seed);
   const lines = [
-    { x0: width * 0.16, y0: height * 0.18, x1: width * 0.84, y1: height * 0.84 },
-    { x0: width * 0.82, y0: height * 0.16, x1: width * 0.18, y1: height * 0.82 },
+    { x0: width * 0.16, y0: height * 0.16, x1: width * 0.84, y1: height * 0.84 },
+    { x0: width * 0.84, y0: height * 0.16, x1: width * 0.16, y1: height * 0.84 },
   ];
-  const dots: { x: number; y: number; size: number; color: string }[] = [];
+  const thickness = Math.max(7, Math.round(Math.min(width, height) * 0.1));
   for (const line of lines) {
-    for (let step = 0; step <= 1; step += 0.04) {
-      const x = line.x0 + (line.x1 - line.x0) * step;
-      const y = line.y0 + (line.y1 - line.y0) * step;
-      const spray = 3 + Math.floor(random() * 4);
-      for (let dot = 0; dot < spray; dot += 1) {
-        const angle = random() * Math.PI * 2;
-        const distance = random() ** 0.55 * (2 + random() * 8);
-        dots.push({
-          x: x + Math.cos(angle) * distance,
-          y: y + Math.sin(angle) * distance,
-          size: random() > 0.8 ? 3 : 2,
-          color: COLORS[Math.floor(random() * COLORS.length)] ?? COLORS[0],
-        });
-      }
-    }
+    strokeSpray(context, line, thickness, random, progress);
   }
 
-  const drips = Array.from({ length: 6 }, () => ({
-    x: width * (0.28 + random() * 0.46),
-    y: height * (0.42 + random() * 0.28),
-    length: 8 + random() * 24,
-    color: COLORS[Math.floor(random() * COLORS.length)] ?? COLORS[0],
-  }));
-
-  const bursts = Array.from({ length: 16 }, () => {
-    const angle = random() * Math.PI * 2;
-    const distance = 8 + random() * Math.min(width, height) * 0.32;
+  const sparkles = Array.from({ length: 8 }, (_, index) => {
+    const angle = (Math.PI * 2 * index) / 8 + random() * 0.35;
+    const distance = Math.min(width, height) * (0.3 + random() * 0.16);
     return {
       x: width / 2 + Math.cos(angle) * distance,
       y: height / 2 + Math.sin(angle) * distance,
-      color: random() > 0.72 ? "#f2c14e" : (COLORS[Math.floor(random() * COLORS.length)] ?? COLORS[0]),
+      color: SPARKLE[index % SPARKLE.length] ?? HIGHLIGHT,
     };
   });
 
-  const visible = Math.floor(dots.length * Math.min(1, progress / 0.62));
-  for (let index = 0; index < visible; index += 1) {
-    const dot = dots[index];
-    if (!dot) continue;
-    context.fillStyle = dot.color;
-    context.fillRect(Math.round(dot.x), Math.round(dot.y), dot.size, dot.size);
-  }
-
-  const dripProgress = Math.max(0, (progress - 0.22) / 0.78);
-  for (const drip of drips) {
-    const length = drip.length * dripProgress;
-    context.fillStyle = drip.color;
-    for (let y = 0; y < length; y += 2) {
-      context.fillRect(Math.round(drip.x), Math.round(drip.y + y), 2, 2);
-    }
-  }
-
-  if (progress > 0.12) {
-    const burst = Math.min(1, (progress - 0.12) / 0.55);
-    for (const speck of bursts) {
-      const x = width / 2 + (speck.x - width / 2) * burst;
-      const y = height / 2 + (speck.y - height / 2) * burst;
-      context.globalAlpha = 1 - burst * 0.25;
-      context.fillStyle = speck.color;
-      context.fillRect(Math.round(x), Math.round(y), 3, 3);
+  if (!reduce && progress > 0.08 && progress < 0.96) {
+    const burst = Math.min(1, (progress - 0.08) / 0.7);
+    context.globalAlpha = Math.sin(burst * Math.PI);
+    for (const spark of sparkles) {
+      const x = width / 2 + (spark.x - width / 2) * burst;
+      const y = height / 2 + (spark.y - height / 2) * burst;
+      drawStar(context, Math.round(x), Math.round(y), spark.color);
     }
     context.globalAlpha = 1;
   }
+}
+
+function strokeSpray(
+  context: CanvasRenderingContext2D,
+  line: { x0: number; y0: number; x1: number; y1: number },
+  thickness: number,
+  random: () => number,
+  progress: number,
+) {
+  const dx = line.x1 - line.x0;
+  const dy = line.y1 - line.y0;
+  const length = Math.hypot(dx, dy) || 1;
+  const nx = -dy / length;
+  const ny = dx / length;
+  const steps = Math.ceil(length);
+  const reach = Math.min(1, progress / 0.72);
+  for (let step = 0; step <= steps; step += 1) {
+    const t = step / steps;
+    if (t > reach) break;
+    const x = line.x0 + dx * t;
+    const y = line.y0 + dy * t;
+    const rough = (random() - 0.5) * 1.6;
+    for (let offset = -thickness / 2 - 1; offset <= thickness / 2 + 1; offset += 1) {
+      const edge = Math.abs(offset) >= thickness / 2 - 0.5;
+      if (edge && random() > 0.55) continue;
+      const px = Math.round(x + nx * (offset + rough));
+      const py = Math.round(y + ny * (offset + rough * 0.6));
+      let color = GOLD;
+      if (edge) color = random() > 0.45 ? OUTLINE : DARK_GOLD;
+      else if (offset < -thickness * 0.22) color = HIGHLIGHT;
+      else if (offset > thickness * 0.28) color = DARK_GOLD;
+      context.fillStyle = color;
+      context.fillRect(px, py, 2, 2);
+    }
+    if (random() > 0.62) {
+      const side = (random() - 0.5) * thickness * 2.2;
+      context.fillStyle = random() > 0.5 ? HIGHLIGHT : GOLD;
+      context.fillRect(
+        Math.round(x + nx * side),
+        Math.round(y + ny * side),
+        2,
+        2,
+      );
+    }
+  }
+}
+
+function drawStar(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  color: string,
+) {
+  context.fillStyle = color;
+  context.fillRect(x, y, 2, 2);
+  context.fillRect(x - 2, y, 2, 2);
+  context.fillRect(x + 2, y, 2, 2);
+  context.fillRect(x, y - 2, 2, 2);
+  context.fillRect(x, y + 2, 2, 2);
 }
 
 function mulberry32(seed: number) {

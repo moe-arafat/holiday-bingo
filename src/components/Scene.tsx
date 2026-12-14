@@ -59,8 +59,8 @@ export function Scene() {
       <Pine x={70} y={268} />
       <Pine x={150} y={278} />
       <Pine x={250} y={268} />
-      <Pine x={860} y={274} />
-      <Pine x={930} y={286} />
+      <Pine x={500} y={274} />
+      <Pine x={430} y={286} />
       <g>
         <rect x="668" y="150" width="16" height="30" fill="#5c3a1e" />
         <rect x="664" y="142" width="24" height="10" fill="#3d2414" />

@@ -1,0 +1,207 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+type Mode = "walk" | "play" | "sleep" | "sit";
+
+const TOUR: Mode[] = ["walk", "play", "sleep", "sit"];
+const POSES: Mode[] = ["walk", "play", "sleep", "sit"];
+
+export function PixelCat() {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const actorRef = useRef<HTMLDivElement>(null);
+  const yarnRef = useRef<HTMLImageElement>(null);
+  const z1Ref = useRef<HTMLSpanElement>(null);
+  const z2Ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const actor = actorRef.current;
+    const yarn = yarnRef.current;
+    const z1 = z1Ref.current;
+    const z2 = z2Ref.current;
+    if (!root || !actor || !yarn || !z1 || !z2) return;
+
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let raf = 0;
+    let stopped = false;
+    let last = performance.now();
+    let mode: Mode = "walk";
+    let modeStarted = last;
+    let x = 80;
+    let dir: 1 | -1 = 1;
+    let stepCarry = 0;
+    let tourIndex = 0;
+
+    const applySizes = () => {
+      const scale = 2;
+      for (const img of root.querySelectorAll<HTMLImageElement>("img[data-pose], img.pixel-cat-yarn")) {
+        if (!img.naturalWidth) continue;
+        img.style.width = `${img.naturalWidth * scale}px`;
+        img.style.height = `${img.naturalHeight * scale}px`;
+      }
+    };
+
+    const poseImage = (pose: Mode) => actor.querySelector<HTMLImageElement>(`img[data-pose="${pose}"]`);
+
+    const setMode = (next: Mode, now: number) => {
+      mode = next;
+      modeStarted = now;
+      root.dataset.catState = next;
+    };
+
+    const draw = (now: number) => {
+      const reduce = motion.matches;
+      const pose: Mode = reduce ? "sleep" : mode;
+      if (root.dataset.catState !== pose) root.dataset.catState = pose;
+      const img = poseImage(pose);
+      const spriteW = img?.offsetWidth || 100;
+      const spriteH = img?.offsetHeight || 90;
+      const elapsed = now - modeStarted;
+      let bob = 0;
+      let rot = 0;
+      let scaleY = 1;
+      if (!reduce && pose === "walk") {
+        const step = Math.floor(now / 180) % 2 === 0;
+        bob = step ? -2 : 2;
+        rot = step ? -1.5 : 1.5;
+      } else if (!reduce && pose === "play") {
+        const t = (elapsed % 1500) / 1500;
+        if (t < 0.35) scaleY = 0.95;
+        else if (t < 0.7) {
+          bob = -Math.sin(((t - 0.35) / 0.35) * Math.PI) * 12;
+        } else scaleY = 0.95;
+      } else if (!reduce && pose === "sleep") {
+        const breath = (Math.sin((elapsed / 2500) * Math.PI * 2) + 1) / 2;
+        scaleY = 1 + breath * 0.03;
+      } else if (!reduce && pose === "sit") {
+        rot = Math.sin(elapsed / 700) * 0.6;
+        if (Math.sin(elapsed / 1400) > 0.92) rot = 2;
+      }
+      const face = dir > 0 ? -1 : 1;
+      actor.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(bob)}px, 0) scaleX(${face}) rotate(${rot}deg) scaleY(${scaleY})`;
+
+      if (pose === "play" && !reduce) {
+        const roll = Math.sin(((elapsed % 1500) / 1500) * Math.PI);
+        const yarnW = yarn.offsetWidth || 40;
+        const away = Math.round(roll * 36);
+        const yarnX = face < 0 ? x + spriteW - yarnW - 2 + away : x + 2 - away;
+        yarn.style.opacity = "1";
+        yarn.style.transform = `translate3d(${Math.round(yarnX)}px, 0, 0) rotate(${roll * 160 * face}deg)`;
+      } else {
+        yarn.style.opacity = "0";
+      }
+
+      const placeZed = (el: HTMLSpanElement, dx: number, lift: number, alpha: number) => {
+        const headX = face < 0 ? x + spriteW - 28 : x + 10;
+        const rise = Math.min(root.clientHeight - spriteH - 18, lift);
+        el.style.opacity = String(Math.max(0, Math.min(1, alpha)));
+        el.style.left = `${Math.round(headX + dx)}px`;
+        el.style.bottom = `${Math.round(spriteH + 8 + rise)}px`;
+      };
+      if (pose === "sleep" && !reduce) {
+        const rise = (elapsed % 2500) / 2500;
+        placeZed(z1, 0, rise * 22, 1 - rise);
+        placeZed(z2, 14, 8 + rise * 18, Math.max(0, 0.8 - rise));
+      } else {
+        z1.style.opacity = "0";
+        z2.style.opacity = "0";
+      }
+    };
+
+    const tick = (now: number) => {
+      if (stopped || document.hidden) return;
+      const dt = Math.min(32, now - last);
+      last = now;
+      if (motion.matches) {
+        root.dataset.catState = "sleep";
+        draw(now);
+        return;
+      }
+      const img = poseImage(mode);
+      const spriteW = img?.offsetWidth || 100;
+      const max = Math.max(4, root.clientWidth - spriteW - 4);
+      if (x > max) x = max;
+      if (mode === "walk") {
+        stepCarry += dt;
+        while (stepCarry >= 28) {
+          stepCarry -= 28;
+          x += dir;
+        }
+        if (x < 4) {
+          x = 4;
+          dir = 1;
+        }
+        if (x > max) {
+          x = max;
+          dir = -1;
+        }
+      }
+      if (now - modeStarted > durationFor(mode)) {
+        tourIndex += 1;
+        setMode(TOUR[tourIndex] ?? nextMode(mode), now);
+      }
+      draw(now);
+      raf = requestAnimationFrame(tick);
+    };
+
+    const start = () => {
+      cancelAnimationFrame(raf);
+      last = performance.now();
+      applySizes();
+      if (motion.matches) {
+        root.dataset.catState = "sleep";
+        draw(last);
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+
+    const onVisibility = () => {
+      if (!document.hidden) start();
+    };
+    for (const img of root.querySelectorAll("img")) {
+      img.addEventListener("load", applySizes);
+    }
+    applySizes();
+    start();
+    window.addEventListener("resize", start);
+    document.addEventListener("visibilitychange", onVisibility);
+    motion.addEventListener("change", start);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", start);
+      document.removeEventListener("visibilitychange", onVisibility);
+      motion.removeEventListener("change", start);
+    };
+  }, []);
+
+  return (
+    <div ref={rootRef} className="pixel-cat" data-cat-state="walk" aria-hidden="true">
+      <span ref={z1Ref} className="pixel-cat-z" />
+      <span ref={z2Ref} className="pixel-cat-z pixel-cat-z-small" />
+      <div ref={actorRef} className="pixel-cat-actor">
+        {POSES.map((pose) => (
+          // Plain img keeps nearest-neighbour pixels. next/image would resample them.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={pose} data-pose={pose} src={`/cat/${pose}.png`} alt="" draggable={false} />
+        ))}
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img ref={yarnRef} className="pixel-cat-yarn" src="/cat/yarn.png" alt="" draggable={false} />
+    </div>
+  );
+}
+
+function durationFor(mode: Mode): number {
+  if (mode === "walk") return 3200;
+  if (mode === "play") return 3000;
+  if (mode === "sleep") return 3800;
+  return 2400;
+}
+
+function nextMode(current: Mode): Mode {
+  const options = (["walk", "play", "sleep", "sit"] as const).filter((item) => item !== current);
+  return options[Math.floor(Math.random() * options.length)] ?? "walk";
+}
