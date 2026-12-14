@@ -57,7 +57,9 @@ npm run lint
 npm run build
 ```
 
-## Deploy on Vercel
+## Deploying on Vercel
+
+The GitHub repository is linked to Vercel. A push to a pull request builds a preview deployment. Production deploys from `main`.
 
 - Framework preset: Next.js
 - Install command: `npm install`
