@@ -5,7 +5,14 @@ import { useEffect, useRef } from "react";
 type Mode = "walk" | "play" | "sleep" | "sit";
 
 const TOUR: Mode[] = ["walk", "play", "sleep", "sit"];
-const POSES: Mode[] = ["walk", "play", "sleep", "sit"];
+const STILLS: Mode[] = ["sleep", "sit"];
+const WALK_FRAME = { w: 55, h: 48, n: 8 };
+const PLAY_FRAME = { w: 48, h: 48, n: 8 };
+const WALK_FRAME_MS = 110;
+const PLAY_BEATS = [340, 340, 130, 110, 130, 150, 130, 170];
+const PLAY_LOOP = PLAY_BEATS.reduce((sum, beat) => sum + beat, 0);
+const YARN_KICK = [0, 0, 2, 12, 26, 16, 28, 4];
+const YARN_SPIN = [0, 0, -8, 18, 36, 20, 42, 6];
 
 export function PixelCat() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -32,9 +39,22 @@ export function PixelCat() {
     let dir: 1 | -1 = 1;
     let stepCarry = 0;
     let tourIndex = 0;
+    let walkMs = 0;
+
+    const sizeSheet = (pose: "walk" | "play", frame: { w: number; h: number; n: number }) => {
+      const sheet = actor.querySelector<HTMLElement>(`[data-pose="${pose}"]`);
+      if (!sheet) return;
+      const scale = 2;
+      sheet.style.width = `${frame.w * scale}px`;
+      sheet.style.height = `${frame.h * scale}px`;
+      sheet.style.backgroundSize = `${frame.w * frame.n * scale}px ${frame.h * scale}px`;
+      sheet.style.setProperty("--sheet", `${frame.w * frame.n * scale}px`);
+    };
 
     const applySizes = () => {
       const scale = 2;
+      sizeSheet("walk", WALK_FRAME);
+      sizeSheet("play", PLAY_FRAME);
       for (const img of root.querySelectorAll<HTMLImageElement>("img[data-pose], img.pixel-cat-yarn")) {
         if (!img.naturalWidth) continue;
         img.style.width = `${img.naturalWidth * scale}px`;
@@ -42,7 +62,7 @@ export function PixelCat() {
       }
     };
 
-    const poseImage = (pose: Mode) => actor.querySelector<HTMLImageElement>(`img[data-pose="${pose}"]`);
+    const poseBox = (pose: Mode) => actor.querySelector<HTMLElement>(`[data-pose="${pose}"]`);
 
     const setMode = (next: Mode, now: number) => {
       mode = next;
@@ -54,24 +74,13 @@ export function PixelCat() {
       const reduce = motion.matches;
       const pose: Mode = reduce ? "sleep" : mode;
       if (root.dataset.catState !== pose) root.dataset.catState = pose;
-      const img = poseImage(pose);
-      const spriteW = img?.offsetWidth || 100;
-      const spriteH = img?.offsetHeight || 90;
+      const box = poseBox(pose);
+      const spriteW = box?.offsetWidth || 100;
+      const spriteH = box?.offsetHeight || 90;
       const elapsed = now - modeStarted;
-      let bob = 0;
       let rot = 0;
       let scaleY = 1;
-      if (!reduce && pose === "walk") {
-        const step = Math.floor(now / 180) % 2 === 0;
-        bob = step ? -2 : 2;
-        rot = step ? -1.5 : 1.5;
-      } else if (!reduce && pose === "play") {
-        const t = (elapsed % 1500) / 1500;
-        if (t < 0.35) scaleY = 0.95;
-        else if (t < 0.7) {
-          bob = -Math.sin(((t - 0.35) / 0.35) * Math.PI) * 12;
-        } else scaleY = 0.95;
-      } else if (!reduce && pose === "sleep") {
+      if (!reduce && pose === "sleep") {
         const breath = (Math.sin((elapsed / 2500) * Math.PI * 2) + 1) / 2;
         scaleY = 1 + breath * 0.03;
       } else if (!reduce && pose === "sit") {
@@ -79,15 +88,22 @@ export function PixelCat() {
         if (Math.sin(elapsed / 1400) > 0.92) rot = 2;
       }
       const face = dir > 0 ? -1 : 1;
-      actor.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(bob)}px, 0) scaleX(${face}) rotate(${rot}deg) scaleY(${scaleY})`;
+      actor.style.transform = `translate3d(${Math.round(x)}px, 0, 0) scaleX(${face}) rotate(${rot}deg) scaleY(${scaleY})`;
+
+      const walkSheet = actor.querySelector<HTMLElement>('[data-pose="walk"]');
+      const playSheet = actor.querySelector<HTMLElement>('[data-pose="play"]');
+      const walkFrame = reduce ? 0 : Math.floor(walkMs / WALK_FRAME_MS) % WALK_FRAME.n;
+      if (walkSheet) walkSheet.style.backgroundPosition = `${-walkFrame * WALK_FRAME.w * 2}px 0`;
+      const playFrame = !reduce && pose === "play" ? frameAt(elapsed, PLAY_BEATS) : 0;
+      if (playSheet) playSheet.style.backgroundPosition = `${-playFrame * PLAY_FRAME.w * 2}px 0`;
 
       if (pose === "play" && !reduce) {
-        const roll = Math.sin(((elapsed % 1500) / 1500) * Math.PI);
+        const kick = YARN_KICK[playFrame] ?? 0;
+        const spin = YARN_SPIN[playFrame] ?? 0;
         const yarnW = yarn.offsetWidth || 40;
-        const away = Math.round(roll * 36);
-        const yarnX = face < 0 ? x + spriteW - yarnW - 2 + away : x + 2 - away;
+        const yarnX = face < 0 ? x + spriteW - yarnW - 8 + kick : x + 8 - kick;
         yarn.style.opacity = "1";
-        yarn.style.transform = `translate3d(${Math.round(yarnX)}px, 0, 0) rotate(${roll * 160 * face}deg)`;
+        yarn.style.transform = `translate3d(${Math.round(yarnX)}px, 0, 0) rotate(${spin * face}deg)`;
       } else {
         yarn.style.opacity = "0";
       }
@@ -118,11 +134,12 @@ export function PixelCat() {
         draw(now);
         return;
       }
-      const img = poseImage(mode);
-      const spriteW = img?.offsetWidth || 100;
+      const box = poseBox(mode);
+      const spriteW = box?.offsetWidth || 100;
       const max = Math.max(4, root.clientWidth - spriteW - 4);
       if (x > max) x = max;
       if (mode === "walk") {
+        walkMs += dt;
         stepCarry += dt;
         while (stepCarry >= 28) {
           stepCarry -= 28;
@@ -158,6 +175,7 @@ export function PixelCat() {
     };
 
     const onVisibility = () => {
+      root.classList.toggle("is-paused", document.hidden);
       if (!document.hidden) start();
     };
     for (const img of root.querySelectorAll("img")) {
@@ -182,7 +200,17 @@ export function PixelCat() {
       <span ref={z1Ref} className="pixel-cat-z" />
       <span ref={z2Ref} className="pixel-cat-z pixel-cat-z-small" />
       <div ref={actorRef} className="pixel-cat-actor">
-        {POSES.map((pose) => (
+        <div
+          className="pixel-cat-sheet pose-walk"
+          data-pose="walk"
+          style={{ backgroundImage: "url(/cat/walk-sheet.png)" }}
+        />
+        <div
+          className="pixel-cat-sheet pose-play"
+          data-pose="play"
+          style={{ backgroundImage: "url(/cat/play-sheet.png)" }}
+        />
+        {STILLS.map((pose) => (
           // Plain img keeps nearest-neighbour pixels. next/image would resample them.
           // eslint-disable-next-line @next/next/no-img-element
           <img key={pose} data-pose={pose} src={`/cat/${pose}.png`} alt="" draggable={false} />
@@ -192,6 +220,16 @@ export function PixelCat() {
       <img ref={yarnRef} className="pixel-cat-yarn" src="/cat/yarn.png" alt="" draggable={false} />
     </div>
   );
+}
+
+function frameAt(elapsed: number, beats: number[]): number {
+  let t = elapsed % PLAY_LOOP;
+  for (let i = 0; i < beats.length; i += 1) {
+    const beat = beats[i] ?? 0;
+    if (t < beat) return i;
+    t -= beat;
+  }
+  return 0;
 }
 
 function durationFor(mode: Mode): number {

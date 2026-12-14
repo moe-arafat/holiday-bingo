@@ -120,8 +120,15 @@ button {
   user-select: none;
 }
 
-.pixel-cat[data-cat-state="walk"] img[data-pose="walk"],
-.pixel-cat[data-cat-state="play"] img[data-pose="play"],
+.pixel-cat-sheet {
+  display: none;
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.pixel-cat[data-cat-state="walk"] .pose-walk,
+.pixel-cat[data-cat-state="play"] .pose-play,
 .pixel-cat[data-cat-state="sleep"] img[data-pose="sleep"],
 .pixel-cat[data-cat-state="sit"] img[data-pose="sit"] {
   display: block;
