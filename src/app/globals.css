@@ -75,6 +75,25 @@ button {
   pointer-events: none;
 }
 
+.xmas-tree {
+  position: fixed;
+  z-index: 1;
+  right: 24px;
+  bottom: 0;
+  width: 210px;
+  height: 300px;
+  pointer-events: none;
+}
+
+.tree-light {
+  opacity: 0.35;
+}
+
+.tree-star {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 .shell {
   position: relative;
   z-index: 2;
@@ -545,7 +564,14 @@ button {
   }
 
   .scene {
-    height: 42vh;
+    height: 46vh;
+  }
+
+  .xmas-tree {
+    width: 250px;
+    height: 360px;
+    right: 3vw;
+    bottom: 0;
   }
 }
 
@@ -553,6 +579,25 @@ button {
   .boards[data-tab="mine"] .friend,
   .boards[data-tab="friend"] .mine {
     display: none;
+  }
+
+  .shell {
+    max-height: calc(100vh - 132px);
+    max-height: calc(100dvh - 132px);
+    overflow-y: auto;
+    padding-bottom: 16px;
+  }
+
+  .xmas-tree {
+    width: 92px;
+    height: 124px;
+    right: 8px;
+    bottom: 6px;
+  }
+
+  .scene {
+    height: 132px;
+    min-height: 0;
   }
 }
 
@@ -572,6 +617,14 @@ button {
   .square.shaking {
     animation: shake 320ms steps(2, end);
   }
+
+  .tree-light {
+    animation: tree-chase 1.05s steps(2, end) infinite;
+  }
+
+  .tree-star {
+    animation: tree-twinkle 0.9s steps(2, end) infinite;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -580,9 +633,41 @@ button {
   .square.shaking,
   .lights span,
   .window-glow,
-  .blackout-flash {
+  .blackout-flash,
+  .tree-light,
+  .tree-star {
     animation: none;
     transition: none;
+  }
+
+  .tree-light,
+  .tree-star {
+    opacity: 1;
+  }
+}
+
+@keyframes tree-chase {
+  0%,
+  45% {
+    opacity: 0.28;
+  }
+  55%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes tree-twinkle {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  50%,
+  90% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 1;
   }
 }
 
