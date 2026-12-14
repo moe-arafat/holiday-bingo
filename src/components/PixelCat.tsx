@@ -55,7 +55,7 @@ export function PixelCat() {
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
       if (width === 0 || height === 0) return;
-      const scale = width < 900 ? 4 : 6;
+      const scale = width < 900 ? 3 : 4;
       const spriteW = SPRITE_W * scale;
       const spriteH = SPRITE_H * scale;
       context.clearRect(0, 0, width, height);
@@ -93,7 +93,7 @@ export function PixelCat() {
         draw(now);
         return;
       }
-      const scale = canvas.clientWidth < 900 ? 4 : 6;
+      const scale = canvas.clientWidth < 900 ? 3 : 4;
       const spriteW = SPRITE_W * scale;
       if (mode === "walk") {
         stepCarry += dt;
