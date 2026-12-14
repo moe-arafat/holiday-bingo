@@ -94,6 +94,18 @@ button {
   transform-origin: center;
 }
 
+.pixel-cat {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 100%;
+  height: 140px;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
 .shell {
   position: relative;
   z-index: 2;
@@ -415,6 +427,10 @@ button {
   line-height: 1.05;
   overflow-wrap: anywhere;
   text-shadow:
+    1px 0 0 #f7fbff,
+    -1px 0 0 #f7fbff,
+    0 1px 0 #f7fbff,
+    0 -1px 0 #f7fbff,
     2px 0 0 #f7fbff,
     -2px 0 0 #f7fbff,
     0 2px 0 #f7fbff,
@@ -598,6 +614,11 @@ button {
   .scene {
     height: 132px;
     min-height: 0;
+  }
+
+  .pixel-cat {
+    height: 108px;
+    bottom: 0;
   }
 }
 

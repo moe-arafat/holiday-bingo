@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Press_Start_2P, VT323 } from "next/font/google";
 import { ChristmasTree } from "@/components/ChristmasTree";
+import { PixelCat } from "@/components/PixelCat";
 import { Scene } from "@/components/Scene";
 import { Snow } from "@/components/Snow";
 import "./globals.css";
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Scene />
         <ChristmasTree />
         <Snow />
+        <PixelCat />
         {children}
       </body>
     </html>
