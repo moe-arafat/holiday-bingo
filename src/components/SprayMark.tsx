@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 const GOLD = "#f2c14e";
 const HIGHLIGHT = "#ffe9a8";
+const DARK_GOLD = "#b8862a";
 const OUTLINE = "#1f6b3a";
 const SPARKLE = ["#ffe9a8", "#f7fbff", "#f2c14e"] as const;
 
@@ -76,33 +77,17 @@ function paint(
 ) {
   const random = mulberry32(seed);
   const lines = [
-    { x0: width * 0.22, y0: height * 0.22, x1: width * 0.78, y1: height * 0.78 },
-    { x0: width * 0.78, y0: height * 0.22, x1: width * 0.22, y1: height * 0.78 },
+    { x0: width * 0.16, y0: height * 0.16, x1: width * 0.84, y1: height * 0.84 },
+    { x0: width * 0.84, y0: height * 0.16, x1: width * 0.16, y1: height * 0.84 },
   ];
-  const dots: { x: number; y: number; size: number; color: string }[] = [];
+  const thickness = Math.max(7, Math.round(Math.min(width, height) * 0.1));
   for (const line of lines) {
-    for (let step = 0; step <= 1; step += 0.07) {
-      const x = line.x0 + (line.x1 - line.x0) * step;
-      const y = line.y0 + (line.y1 - line.y0) * step;
-      const jitter = () => (random() - 0.5) * 2.2;
-      dots.push({
-        x: x + jitter(),
-        y: y + jitter(),
-        size: 2,
-        color: OUTLINE,
-      });
-      dots.push({
-        x: x + 1 + jitter() * 0.4,
-        y: y + 1,
-        size: 2,
-        color: random() > 0.72 ? HIGHLIGHT : GOLD,
-      });
-    }
+    strokeSpray(context, line, thickness, random, progress);
   }
 
   const sparkles = Array.from({ length: 8 }, (_, index) => {
-    const angle = (Math.PI * 2 * index) / 8 + random() * 0.4;
-    const distance = Math.min(width, height) * (0.28 + random() * 0.18);
+    const angle = (Math.PI * 2 * index) / 8 + random() * 0.35;
+    const distance = Math.min(width, height) * (0.3 + random() * 0.16);
     return {
       x: width / 2 + Math.cos(angle) * distance,
       y: height / 2 + Math.sin(angle) * distance,
@@ -110,24 +95,60 @@ function paint(
     };
   });
 
-  const visible = Math.floor(dots.length * Math.min(1, progress / 0.55));
-  for (let index = 0; index < visible; index += 1) {
-    const dot = dots[index];
-    if (!dot) continue;
-    context.fillStyle = dot.color;
-    context.fillRect(Math.round(dot.x), Math.round(dot.y), dot.size, dot.size);
-  }
-
   if (!reduce && progress > 0.08 && progress < 0.96) {
     const burst = Math.min(1, (progress - 0.08) / 0.7);
-    const twinkle = Math.sin(burst * Math.PI);
-    context.globalAlpha = twinkle;
+    context.globalAlpha = Math.sin(burst * Math.PI);
     for (const spark of sparkles) {
       const x = width / 2 + (spark.x - width / 2) * burst;
       const y = height / 2 + (spark.y - height / 2) * burst;
       drawStar(context, Math.round(x), Math.round(y), spark.color);
     }
     context.globalAlpha = 1;
+  }
+}
+
+function strokeSpray(
+  context: CanvasRenderingContext2D,
+  line: { x0: number; y0: number; x1: number; y1: number },
+  thickness: number,
+  random: () => number,
+  progress: number,
+) {
+  const dx = line.x1 - line.x0;
+  const dy = line.y1 - line.y0;
+  const length = Math.hypot(dx, dy) || 1;
+  const nx = -dy / length;
+  const ny = dx / length;
+  const steps = Math.ceil(length);
+  const reach = Math.min(1, progress / 0.72);
+  for (let step = 0; step <= steps; step += 1) {
+    const t = step / steps;
+    if (t > reach) break;
+    const x = line.x0 + dx * t;
+    const y = line.y0 + dy * t;
+    const rough = (random() - 0.5) * 1.6;
+    for (let offset = -thickness / 2 - 1; offset <= thickness / 2 + 1; offset += 1) {
+      const edge = Math.abs(offset) >= thickness / 2 - 0.5;
+      if (edge && random() > 0.55) continue;
+      const px = Math.round(x + nx * (offset + rough));
+      const py = Math.round(y + ny * (offset + rough * 0.6));
+      let color = GOLD;
+      if (edge) color = random() > 0.45 ? OUTLINE : DARK_GOLD;
+      else if (offset < -thickness * 0.22) color = HIGHLIGHT;
+      else if (offset > thickness * 0.28) color = DARK_GOLD;
+      context.fillStyle = color;
+      context.fillRect(px, py, 2, 2);
+    }
+    if (random() > 0.62) {
+      const side = (random() - 0.5) * thickness * 2.2;
+      context.fillStyle = random() > 0.5 ? HIGHLIGHT : GOLD;
+      context.fillRect(
+        Math.round(x + nx * side),
+        Math.round(y + ny * side),
+        2,
+        2,
+      );
+    }
   }
 }
 
