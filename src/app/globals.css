@@ -101,9 +101,60 @@ button {
   bottom: env(safe-area-inset-bottom, 0px);
   z-index: 1;
   width: 100%;
-  height: 180px;
+  height: 168px;
+  overflow: hidden;
   pointer-events: none;
+}
+
+.pixel-cat-actor {
+  position: absolute;
+  left: 0;
+  bottom: 14px;
+  transform-origin: bottom center;
+}
+
+.pixel-cat-actor img {
+  display: none;
   image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
+}
+
+.pixel-cat[data-cat-state="walk"] img[data-pose="walk"],
+.pixel-cat[data-cat-state="play"] img[data-pose="play"],
+.pixel-cat[data-cat-state="sleep"] img[data-pose="sleep"],
+.pixel-cat[data-cat-state="sit"] img[data-pose="sit"] {
+  display: block;
+}
+
+.pixel-cat-yarn {
+  position: absolute;
+  left: 0;
+  bottom: 14px;
+  display: block;
+  opacity: 0;
+  image-rendering: pixelated;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.pixel-cat-z {
+  position: absolute;
+  left: 0;
+  bottom: 80px;
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  background:
+    linear-gradient(#1f6b3a, #1f6b3a) 0 0 / 12px 2px no-repeat,
+    linear-gradient(#1f6b3a, #1f6b3a) 8px 4px / 2px 2px no-repeat,
+    linear-gradient(#1f6b3a, #1f6b3a) 4px 7px / 2px 2px no-repeat,
+    linear-gradient(#1f6b3a, #1f6b3a) 0 10px / 12px 2px no-repeat;
+  pointer-events: none;
+}
+
+.pixel-cat-z-small {
+  scale: 0.75;
 }
 
 .shell {
@@ -617,7 +668,7 @@ button {
   }
 
   .pixel-cat {
-    height: 148px;
+    height: 140px;
     bottom: env(safe-area-inset-bottom, 0px);
   }
 }
