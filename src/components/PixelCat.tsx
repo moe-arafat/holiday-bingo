@@ -70,10 +70,11 @@ export function PixelCat() {
         const roll = phase < 0.55 ? 0 : Math.min(1, (phase - 0.55) / 0.4);
         drawYarn(
           context,
-          originX + dir * (spriteW + Math.round(roll * 28)),
+          originX + dir * (spriteW + 2 * scale + Math.round(roll * 28)),
           top + spriteH - 6 * scale,
           scale,
           yarn,
+          dir,
         );
       }
       blit(context, rows, originX, top, scale, dir);
@@ -213,15 +214,27 @@ function drawYarn(
   y: number,
   scale: number,
   color: "red" | "green",
+  dir: 1 | -1,
 ) {
   const fill = color === "red" ? "#d7263d" : "#1f6b3a";
-  const band = "#f2c14e";
+  const strand = color === "red" ? "#8e1a2b" : "#0e3d22";
   const left = Math.round(x);
   const top = Math.round(y);
-  context.fillStyle = fill;
-  context.fillRect(left, top, scale * 4, scale * 4);
-  context.fillStyle = band;
-  context.fillRect(left + scale, top + scale, scale * 2, scale);
+  const mask = ["011110", "111111", "111111", "111111", "111111", "011110"];
+  const dark = ["000000", "001000", "010010", "001010", "000100", "000000"];
+  for (let row = 0; row < 6; row += 1) {
+    for (let col = 0; col < 6; col += 1) {
+      if (mask[row]?.[col] !== "1") continue;
+      context.fillStyle = dark[row]?.[col] === "1" ? strand : fill;
+      context.fillRect(left + col * scale, top + row * scale, scale, scale);
+    }
+  }
+  const thread = dir > 0 ? [6, 7, 7] : [-1, -2, -2];
+  const threadY = [2, 3, 4];
+  context.fillStyle = strand;
+  for (let index = 0; index < thread.length; index += 1) {
+    context.fillRect(left + thread[index]! * scale, top + threadY[index]! * scale, scale, scale);
+  }
 }
 
 function drawZed(
