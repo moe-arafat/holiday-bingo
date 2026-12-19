@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { GameError } from "@/lib/errors";
-import { clientIp, rejectCrossOrigin } from "@/lib/http";
+import { rejectCrossOrigin } from "@/lib/http";
 import { attemptLogin } from "@/lib/login";
 import { displayName } from "@/lib/players";
 import { setSessionCookie, signSession } from "@/lib/session";
@@ -23,7 +23,6 @@ export async function POST(request: Request) {
     const { userId } = await attemptLogin({
       username: body.username,
       password: body.password,
-      ip: clientIp(request),
     });
     const token = await signSession(userId);
     await setSessionCookie(token);
