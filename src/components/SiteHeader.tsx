@@ -9,7 +9,7 @@ export function SiteHeader({ children }: { children?: ReactNode }) {
             <span key={index} />
           ))}
         </p>
-        <h1 className="title">Xmas Bingo</h1>
+        <h1 className="title">2027 Bingo</h1>
       </div>
       {children}
     </header>

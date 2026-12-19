@@ -22,7 +22,7 @@ const body = VT323({
 });
 
 export const metadata: Metadata = {
-  title: "Christmas Bingo",
+  title: "2027 Bingo",
   description:
     "A two-player Christmas bingo card for Moe and Hyeiin, through December 31, 2027.",
   robots: { index: false, follow: false },

@@ -70,6 +70,4 @@ Set `DATABASE_URL`, `MOE_PASSWORD_HASH`, `HYEIIN_PASSWORD_HASH`, and `SESSION_SE
 
 `npm run build` runs the migration first when `DATABASE_URL` is already set. The server also migrates on startup, and the first database call migrates if that has not happened yet. A fresh deploy does not need a separate migration step. You can still run `npm run db:migrate` yourself.
 
-Login allows 5 failures per 15 minutes for an IP and for a username. A sixth try in that window is refused.
-
 Players only change their own card. The friend's card is visible and read-only. The page polls every 3 seconds and pauses while the tab is hidden.
