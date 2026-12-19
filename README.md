@@ -33,7 +33,7 @@ MOE_PASSWORD_HASH=\$2b\$12\$...
 
 On Vercel, paste the hash from the command into the dashboard as-is. Dashboard env vars are not expanded.
 
-A session cookie is `httpOnly`, `SameSite=Lax`, and `Secure` in production.
+A session cookie is `httpOnly`, `SameSite=Lax`, and `Secure` in production. Signed-in use renews the cookie and token so the 400-day window slides forward. Log out still clears the session.
 
 ## Run locally
 

@@ -60,6 +60,10 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
       if (gameRef.current.seasonOver) return;
       try {
         const response = await fetch("/api/game", { cache: "no-store" });
+        if (response.status === 401) {
+          router.refresh();
+          return;
+        }
         if (!response.ok) return;
         const next: unknown = await response.json();
         if (stopped || writing.current > 0 || !isGamePayload(next)) return;
@@ -78,7 +82,7 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [publish]);
+  }, [publish, router]);
 
   async function mutate(body: unknown, optimistic?: GamePayload): Promise<boolean> {
     const snapshot = gameRef.current;
@@ -96,6 +100,10 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
     } catch (caught) {
       if (id === requestId.current) {
         publish(snapshot);
+        if (caught instanceof Error && caught.message === "Sign in required.") {
+          router.refresh();
+          return false;
+        }
         setError(caught instanceof Error ? caught.message : "Something went wrong.");
       }
       return false;
@@ -251,6 +259,9 @@ async function postJson(url: string, body: unknown): Promise<GamePayload> {
     body: JSON.stringify(body),
   });
   const data: unknown = await response.json().catch(() => null);
+  if (response.status === 401) {
+    throw new Error("Sign in required.");
+  }
   if (!response.ok || !isGamePayload(data)) {
     const message =
       isRecord(data) && typeof data.error === "string"

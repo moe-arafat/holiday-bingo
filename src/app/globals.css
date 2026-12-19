@@ -312,9 +312,21 @@ button {
 }
 
 .card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0;
+  row-gap: 2px;
   margin: 4px 0 0;
   font-size: 24px;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.card-meta-score,
+.card-meta-count,
+.card-meta-wip {
+  white-space: nowrap;
 }
 
 .alert {
@@ -451,15 +463,20 @@ button {
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
   gap: 6px;
 }
 
 .square {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 88px;
   min-width: 0;
+  height: auto;
   padding: 8px 6px 12px;
-  overflow: hidden;
+  overflow: visible;
   color: var(--ink);
   background: var(--snow);
   border: 0;
@@ -530,10 +547,14 @@ button {
   position: relative;
   z-index: 3;
   display: block;
+  width: 100%;
+  max-width: 100%;
   font-family: var(--font-body), monospace;
   font-size: 18px;
-  line-height: 1.05;
-  overflow-wrap: anywhere;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
   text-shadow:
     2px 0 0 #fff6e0,
     -2px 0 0 #fff6e0,
@@ -660,6 +681,24 @@ button {
 
 .window-glow {
   fill: #f2c14e;
+}
+
+@media (max-width: 430px) {
+  .card-meta {
+    font-size: 18px;
+    line-height: 1.25;
+  }
+
+  .square {
+    min-height: 76px;
+    padding: 8px 4px 10px;
+  }
+
+  .square-text,
+  .square textarea {
+    font-size: 15px;
+    line-height: 1.2;
+  }
 }
 
 @media (min-width: 700px) {

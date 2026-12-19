@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { goalWrapParts, isWrapDelimiter } from "@/lib/goal-text";
 import { clampGoalInput } from "@/lib/goals";
 import {
   nextStatusHint,
@@ -89,7 +90,7 @@ export function GoalSquare({
   if (readOnly) {
     return (
       <div className={className} aria-label={squareLabel(position, text, status, true)}>
-        <span className="square-text">{text}</span>
+        <GoalText text={text} />
         <span className="sr-only">{stateText}.</span>
         {badge}
         {paint}
@@ -105,7 +106,7 @@ export function GoalSquare({
       aria-label={squareLabel(position, text, status, false)}
       onClick={onToggle}
     >
-      <span className="square-text">{text}</span>
+      <GoalText text={text} />
       {badge}
       {paint}
     </button>
@@ -127,6 +128,20 @@ function squareLabel(
   const base = `Square ${position + 1}: ${text}. ${statusLabel(status)}.`;
   if (readOnly) return base;
   return `${base} Tap to mark ${nextStatusHint(status)}.`;
+}
+
+function GoalText({ text }: { text: string }) {
+  const parts = goalWrapParts(text);
+  return (
+    <span className="square-text">
+      {parts.map((part, index) => (
+        <span key={`${index}-${part}`}>
+          {part}
+          {isWrapDelimiter(part) ? <wbr /> : null}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function WipBadge() {

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { clampGoalInput, GOAL_COUNT } from "@/lib/goals";
-import { progressCountLabel } from "@/lib/status";
 import type { CardView } from "@/lib/types";
 import { GoalSquare } from "./GoalSquare";
 import { ResetDialog } from "./ResetDialog";
@@ -86,8 +85,17 @@ export function BingoCard({
       <div className="card-heading">
         <h2 id={`${card.userId}-title`}>{mine ? "Your card" : card.displayName}</h2>
         <p className="card-meta">
-          {score}
-          <span> · {progressCountLabel(card.markedCount, card.inProgressCount)}</span>
+          <span className="card-meta-score">{score}</span>
+          <span className="card-meta-count">
+            {" · "}
+            {card.markedCount}/16
+          </span>
+          {card.inProgressCount > 0 ? (
+            <span className="card-meta-wip">
+              {" · "}
+              {card.inProgressCount} in progress
+            </span>
+          ) : null}
         </p>
       </div>
 
