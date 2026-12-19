@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { GameError } from "@/lib/errors";
 import { loadGame } from "@/lib/game";
-import { getSession } from "@/lib/session";
+import { refreshSessionCookie } from "@/lib/session";
 
 export async function GET() {
-  const session = await getSession();
+  const session = await refreshSessionCookie();
   if (!session) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   }

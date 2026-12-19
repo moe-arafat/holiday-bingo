@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { GameError } from "@/lib/errors";
 import { applyCardAction } from "@/lib/game";
 import { rejectCrossOrigin } from "@/lib/http";
-import { getSession } from "@/lib/session";
+import { refreshSessionCookie } from "@/lib/session";
 
 export async function POST(request: Request) {
   const blocked = rejectCrossOrigin(request);
   if (blocked) return blocked;
-  const session = await getSession();
+  const session = await refreshSessionCookie();
   if (!session) {
     return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   }

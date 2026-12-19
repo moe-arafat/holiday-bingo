@@ -16,6 +16,7 @@ type GoalRow = {
   position: number | string | null;
   text: string;
   done: boolean;
+  in_progress: boolean;
   done_at: Date | string | null;
 };
 type CountRow = { locked?: number | string | null; saved?: number | string | null; shuffled?: boolean | null };
@@ -28,7 +29,7 @@ export async function loadGame(me: PlayerId): Promise<GamePayload> {
   const [cardRows, goalRows] = await Promise.all([
     query<CardRow>("SELECT user_id, shuffled FROM cards"),
     query<GoalRow>(
-      "SELECT user_id, ordinal, position, text, done, done_at FROM goals ORDER BY ordinal",
+      "SELECT user_id, ordinal, position, text, done, in_progress, done_at FROM goals ORDER BY ordinal",
     ),
   ]);
 
@@ -112,8 +113,8 @@ async function shuffleCard(userId: PlayerId, value: unknown): Promise<GamePayloa
        RETURNING user_id
      ),
      upserted AS (
-       INSERT INTO goals (user_id, ordinal, position, text, done, done_at)
-       SELECT $1, t.ordinal, t.position, t.text, FALSE, NULL
+       INSERT INTO goals (user_id, ordinal, position, text, done, in_progress, done_at)
+       SELECT $1, t.ordinal, t.position, t.text, FALSE, FALSE, NULL
        FROM unnest($2::int[], $3::int[], $4::text[]) AS t(ordinal, position, text)
        WHERE EXISTS (SELECT 1 FROM locked)
        ON CONFLICT (user_id, ordinal)
@@ -121,6 +122,7 @@ async function shuffleCard(userId: PlayerId, value: unknown): Promise<GamePayloa
          text = EXCLUDED.text,
          position = EXCLUDED.position,
          done = FALSE,
+         in_progress = FALSE,
          done_at = NULL
        RETURNING 1
      )
@@ -174,8 +176,12 @@ async function toggleGoal(
   const rows = await query(
     `UPDATE goals
      SET
-       done = NOT done,
-       done_at = CASE WHEN NOT done THEN NOW() ELSE NULL END
+       done = (in_progress AND NOT done),
+       in_progress = (NOT done AND NOT in_progress),
+       done_at = CASE
+         WHEN in_progress AND NOT done THEN NOW()
+         ELSE NULL
+       END
      WHERE user_id = $1 AND position = $2
      RETURNING ordinal`,
     [userId, position],
@@ -252,6 +258,7 @@ function toGoal(row: GoalRow): Goal {
     position: row.position === null ? null : asInt(row.position),
     text: row.text,
     done: row.done === true,
+    inProgress: row.done !== true && row.in_progress === true,
     doneAt: asIso(row.done_at),
   };
 }

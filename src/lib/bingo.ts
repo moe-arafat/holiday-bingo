@@ -1,5 +1,6 @@
 import { GOAL_COUNT } from "./goals";
 import { otherPlayer } from "./players";
+import { cycleFlags } from "./status";
 import type { Flourish, GamePayload, Goal } from "./types";
 
 export type Line = {
@@ -36,21 +37,28 @@ export type CardScore = {
   bingoCount: number;
   blackout: boolean;
   markedCount: number;
+  inProgressCount: number;
   lineCells: number[];
 };
 
 export function scoreGoals(
-  goals: readonly Pick<Goal, "position" | "done">[],
+  goals: readonly (Pick<Goal, "position" | "done"> &
+    Partial<Pick<Goal, "inProgress">>)[],
 ): CardScore {
   const marks = Array.from({ length: GOAL_COUNT }, () => false);
   let markedCount = 0;
+  let inProgressCount = 0;
   for (const goal of goals) {
-    if (goal.position === null || !goal.done) continue;
+    if (goal.position === null) continue;
     if (goal.position < 0 || goal.position >= GOAL_COUNT) continue;
-    if (!marks[goal.position]) {
-      marks[goal.position] = true;
-      markedCount += 1;
+    if (goal.done) {
+      if (!marks[goal.position]) {
+        marks[goal.position] = true;
+        markedCount += 1;
+      }
+      continue;
     }
+    if (goal.inProgress) inProgressCount += 1;
   }
   const lines = completedLines(marks);
   const cells = new Set<number>();
@@ -61,6 +69,7 @@ export function scoreGoals(
     bingoCount: lines.length,
     blackout: isBlackout(marks),
     markedCount,
+    inProgressCount,
     lineCells: [...cells],
   };
 }
@@ -84,15 +93,16 @@ export function shufflePositions(rng: () => number = Math.random): number[] {
   return positions;
 }
 
-export function withToggled(game: GamePayload, position: number): GamePayload {
+export function withCycled(game: GamePayload, position: number): GamePayload {
   const card = game.cards[game.me];
   const goals = card.goals.map((goal) => {
     if (goal.position !== position) return goal;
-    const done = !goal.done;
+    const next = cycleFlags(goal.done, goal.inProgress);
     return {
       ...goal,
-      done,
-      doneAt: done ? new Date().toISOString() : null,
+      done: next.done,
+      inProgress: next.inProgress,
+      doneAt: next.done ? new Date().toISOString() : null,
     };
   });
   return {

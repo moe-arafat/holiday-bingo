@@ -312,8 +312,21 @@ button {
 }
 
 .card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0;
+  row-gap: 2px;
   margin: 4px 0 0;
   font-size: 24px;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.card-meta-score,
+.card-meta-count,
+.card-meta-wip {
+  white-space: nowrap;
 }
 
 .alert {
@@ -450,15 +463,20 @@ button {
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
   gap: 6px;
 }
 
 .square {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 88px;
   min-width: 0;
+  height: auto;
   padding: 8px 6px 12px;
-  overflow: hidden;
+  overflow: visible;
   color: var(--ink);
   background: var(--snow);
   border: 0;
@@ -475,15 +493,68 @@ button {
   box-shadow: inset 0 0 0 4px var(--gold);
 }
 
+.square.in-progress {
+  background: #fff3cc;
+  box-shadow: inset 0 0 0 3px #c98412;
+}
+
+.square.in-progress::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, #f2c14e 0 5px, transparent 5px 9px) top / 100% 3px no-repeat,
+    repeating-linear-gradient(90deg, #f2c14e 0 5px, transparent 5px 9px) bottom / 100% 3px no-repeat,
+    repeating-linear-gradient(180deg, #f2c14e 0 5px, transparent 5px 9px) left / 3px 100% no-repeat,
+    repeating-linear-gradient(180deg, #f2c14e 0 5px, transparent 5px 9px) right / 3px 100% no-repeat;
+}
+
+.wip-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 10px);
+  padding: 1px 3px 2px;
+  color: #1b1420;
+  background: #f2c14e;
+  box-shadow: 0 0 0 1px #8a6412;
+  font-family: var(--font-display), monospace;
+  font-size: 6px;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.wip-hourglass {
+  display: block;
+  flex: 0 0 auto;
+  image-rendering: pixelated;
+}
+
+.square.in-progress .square-text,
+.square.in-progress textarea {
+  padding-top: 12px;
+}
+
 .square-text,
 .square textarea {
   position: relative;
   z-index: 3;
   display: block;
+  width: 100%;
+  max-width: 100%;
   font-family: var(--font-body), monospace;
   font-size: 18px;
-  line-height: 1.05;
-  overflow-wrap: anywhere;
+  line-height: 1.15;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
   text-shadow:
     2px 0 0 #fff6e0,
     -2px 0 0 #fff6e0,
@@ -493,6 +564,14 @@ button {
     -2px 2px 0 #fff6e0,
     2px -2px 0 #fff6e0,
     -2px -2px 0 #fff6e0;
+}
+
+.square-text[data-fit="compact"] {
+  font-size: 16px;
+}
+
+.square-text[data-fit="tight"] {
+  font-size: 14px;
 }
 
 .square textarea {
@@ -612,6 +691,32 @@ button {
   fill: #f2c14e;
 }
 
+@media (max-width: 430px) {
+  .card-meta {
+    font-size: 18px;
+    line-height: 1.25;
+  }
+
+  .square {
+    min-height: 76px;
+    padding: 8px 4px 10px;
+  }
+
+  .square-text,
+  .square textarea {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+
+  .square-text[data-fit="compact"] {
+    font-size: 13px;
+  }
+
+  .square-text[data-fit="tight"] {
+    font-size: 11px;
+  }
+}
+
 @media (min-width: 700px) {
   .title {
     font-size: 20px;
@@ -697,6 +802,10 @@ button {
     animation: shake 320ms steps(2, end);
   }
 
+  .square.warming {
+    animation: wip-enter 380ms steps(3, end);
+  }
+
   .tree-light {
     animation: tree-chase 1.05s steps(2, end) infinite;
   }
@@ -710,6 +819,7 @@ button {
   .spray,
   .confetti,
   .square.shaking,
+  .square.warming,
   .lights span,
   .window-glow,
   .blackout-flash,
@@ -768,6 +878,12 @@ button {
   50% { transform: translate(3px, -2px); }
   75% { transform: translate(-2px, -1px); }
   100% { transform: translate(0, 0); }
+}
+
+@keyframes wip-enter {
+  0% { filter: brightness(1); }
+  45% { filter: brightness(1.14); }
+  100% { filter: brightness(1); }
 }
 
 @keyframes confetti-fall {
