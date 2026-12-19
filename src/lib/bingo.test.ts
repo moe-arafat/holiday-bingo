@@ -66,7 +66,33 @@ describe("bingo lines", () => {
     ]);
     assert.equal(score.bingoCount, 0);
     assert.equal(score.markedCount, 3);
+    assert.equal(score.inProgressCount, 0);
     assert.equal(score.blackout, false);
+  });
+
+  it("does not count in-progress squares toward bingo, blackout, or X/16", () => {
+    const almostLine = scoreGoals([
+      { position: 0, done: true, inProgress: false },
+      { position: 1, done: true, inProgress: false },
+      { position: 2, done: true, inProgress: false },
+      { position: 3, done: false, inProgress: true },
+    ]);
+    assert.equal(almostLine.bingoCount, 0);
+    assert.equal(almostLine.markedCount, 3);
+    assert.equal(almostLine.inProgressCount, 1);
+    assert.equal(almostLine.blackout, false);
+
+    const almostBlackout = scoreGoals(
+      Array.from({ length: 16 }, (_, position) => ({
+        position,
+        done: position < 15,
+        inProgress: position === 15,
+      })),
+    );
+    assert.equal(almostBlackout.markedCount, 15);
+    assert.equal(almostBlackout.inProgressCount, 1);
+    assert.equal(almostBlackout.blackout, false);
+    assert.equal(almostBlackout.bingoCount, 7);
   });
 });
 
@@ -126,6 +152,7 @@ function fakeGame(bingoCount: number, blackout: boolean): GamePayload {
     bingoCount,
     blackout,
     markedCount: blackout ? 16 : bingoCount,
+    inProgressCount: 0,
     lineCells: [],
   };
   return {
@@ -134,7 +161,7 @@ function fakeGame(bingoCount: number, blackout: boolean): GamePayload {
     seasonOver: false,
     cards: {
       moe: card,
-      hyeiin: { ...card, userId: "hyeiin", displayName: "Hyeiin", bingoCount: 0, blackout: false, markedCount: 0 },
+      hyeiin: { ...card, userId: "hyeiin", displayName: "Hyeiin", bingoCount: 0, blackout: false, markedCount: 0, inProgressCount: 0 },
     },
   };
 }

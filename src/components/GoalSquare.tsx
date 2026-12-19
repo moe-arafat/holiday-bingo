@@ -2,6 +2,12 @@
 
 import { useState } from "react";
 import { clampGoalInput } from "@/lib/goals";
+import {
+  nextStatusHint,
+  statusFromFlags,
+  statusLabel,
+  type GoalStatus,
+} from "@/lib/status";
 import { SprayMark, paintSeed } from "./SprayMark";
 
 export function GoalSquare({
@@ -9,11 +15,13 @@ export function GoalSquare({
   position,
   text,
   done,
+  inProgress,
   inLine,
   readOnly,
   editing,
   fading,
   shaking,
+  warming,
   onToggle,
   onEdit,
 }: {
@@ -21,11 +29,13 @@ export function GoalSquare({
   position: number;
   text: string;
   done: boolean;
+  inProgress: boolean;
   inLine: boolean;
   readOnly: boolean;
   editing: boolean;
   fading: boolean;
   shaking: boolean;
+  warming: boolean;
   onToggle: () => void;
   onEdit: (text: string) => void;
 }) {
@@ -33,11 +43,14 @@ export function GoalSquare({
   const [focused, setFocused] = useState(false);
   if (!focused && value !== text) setValue(text);
 
+  const status = statusFromFlags(done, inProgress);
   const className = [
     "square",
-    done ? "done" : "",
+    status === "done" ? "done" : "",
+    status === "in_progress" ? "in-progress" : "",
     inLine ? "in-line" : "",
     shaking ? "shaking" : "",
+    warming ? "warming" : "",
     readOnly ? "read-only" : "",
   ]
     .filter(Boolean)
@@ -46,11 +59,15 @@ export function GoalSquare({
   const paint = done || fading ? (
     <SprayMark seed={paintSeed(userId, position)} fading={fading && !done} />
   ) : null;
+  const badge = status === "in_progress" ? <WipBadge /> : null;
+  const stateText = statusLabel(status);
 
   if (editing && !readOnly) {
     return (
       <label className={className}>
-        <span className="sr-only">Edit square {position + 1}</span>
+        <span className="sr-only">
+          Edit square {position + 1}. {stateText}.
+        </span>
         <textarea
           value={value}
           maxLength={80}
@@ -64,15 +81,17 @@ export function GoalSquare({
             else setValue(text);
           }}
         />
+        {badge}
       </label>
     );
   }
 
   if (readOnly) {
     return (
-      <div className={className}>
+      <div className={className} aria-label={squareLabel(position, text, status, true)}>
         <span className="square-text">{text}</span>
-        <span className="sr-only">{done ? "Marked." : "Open."}</span>
+        <span className="sr-only">{stateText}.</span>
+        {badge}
         {paint}
       </div>
     );
@@ -82,11 +101,54 @@ export function GoalSquare({
     <button
       type="button"
       className={className}
-      aria-pressed={done}
+      aria-pressed={pressedState(status)}
+      aria-label={squareLabel(position, text, status, false)}
       onClick={onToggle}
     >
       <span className="square-text">{text}</span>
+      {badge}
       {paint}
     </button>
+  );
+}
+
+function pressedState(status: GoalStatus): boolean | "mixed" {
+  if (status === "done") return true;
+  if (status === "in_progress") return "mixed";
+  return false;
+}
+
+function squareLabel(
+  position: number,
+  text: string,
+  status: GoalStatus,
+  readOnly: boolean,
+): string {
+  const base = `Square ${position + 1}: ${text}. ${statusLabel(status)}.`;
+  if (readOnly) return base;
+  return `${base} Tap to mark ${nextStatusHint(status)}.`;
+}
+
+function WipBadge() {
+  return (
+    <span className="wip-badge" aria-hidden="true">
+      <svg
+        className="wip-hourglass"
+        viewBox="0 0 7 9"
+        width="7"
+        height="9"
+        shapeRendering="crispEdges"
+      >
+        <rect x="0" y="0" width="7" height="1" fill="#8a6412" />
+        <rect x="1" y="1" width="5" height="1" fill="#f2c14e" />
+        <rect x="2" y="2" width="3" height="1" fill="#ffe9a8" />
+        <rect x="3" y="3" width="1" height="1" fill="#f2c14e" />
+        <rect x="2" y="4" width="3" height="1" fill="#ffe9a8" />
+        <rect x="1" y="5" width="5" height="1" fill="#f2c14e" />
+        <rect x="1" y="6" width="5" height="1" fill="#e0a020" />
+        <rect x="0" y="7" width="7" height="1" fill="#8a6412" />
+      </svg>
+      WIP
+    </span>
   );
 }

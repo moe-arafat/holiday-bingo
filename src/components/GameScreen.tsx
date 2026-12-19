@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   detectFlourish,
+  withCycled,
   withEdited,
-  withToggled,
 } from "@/lib/bingo";
 import { otherPlayer } from "@/lib/players";
+import { nextStatus, progressCountLabel, statusFromFlags } from "@/lib/status";
 import type { Flourish, GamePayload } from "@/lib/types";
 import { BingoCard } from "./BingoCard";
 import { Countdown } from "./Countdown";
@@ -27,6 +28,7 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
   const [tab, setTab] = useState<"mine" | "friend">("mine");
   const [fadingPosition, setFadingPosition] = useState<number | null>(null);
   const [shakingPosition, setShakingPosition] = useState<number | null>(null);
+  const [warmingPosition, setWarmingPosition] = useState<number | null>(null);
 
   const publish = useCallback((next: GamePayload) => {
     const nextFlourish = detectFlourish(gameRef.current, next);
@@ -129,10 +131,10 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
         <section className="panel final-score" aria-label="Final score">
           <h2>Final score</h2>
           <p>
-            {game.cards.moe.displayName}: {scoreText(game.cards.moe.bingoCount, game.cards.moe.blackout)} · {game.cards.moe.markedCount}/16
+            {game.cards.moe.displayName}: {scoreText(game.cards.moe.bingoCount, game.cards.moe.blackout)} · {progressCountLabel(game.cards.moe.markedCount, game.cards.moe.inProgressCount)}
           </p>
           <p>
-            {game.cards.hyeiin.displayName}: {scoreText(game.cards.hyeiin.bingoCount, game.cards.hyeiin.blackout)} · {game.cards.hyeiin.markedCount}/16
+            {game.cards.hyeiin.displayName}: {scoreText(game.cards.hyeiin.bingoCount, game.cards.hyeiin.blackout)} · {progressCountLabel(game.cards.hyeiin.markedCount, game.cards.hyeiin.inProgressCount)}
           </p>
         </section>
       ) : null}
@@ -172,6 +174,7 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
           busy={busy}
           fadingPosition={fadingPosition}
           shakingPosition={shakingPosition}
+          warmingPosition={warmingPosition}
           onSave={async (texts) => mutate({ action: "save", texts })}
           onShuffle={async (texts) => mutate({ action: "shuffle", texts })}
           onEdit={(position, text) => {
@@ -180,21 +183,34 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
               withEdited(gameRef.current, position, text),
             );
           }}
-          onToggle={(position, done) => {
-            if (done) {
-              setFadingPosition(position);
+          onToggle={(position) => {
+            const goal = gameRef.current.cards[gameRef.current.me].goals.find(
+              (item) => item.position === position,
+            );
+            const current = statusFromFlags(
+              goal?.done ?? false,
+              goal?.inProgress ?? false,
+            );
+            const upcoming = nextStatus(current);
+            if (upcoming === "in_progress") {
+              setWarmingPosition(position);
               window.setTimeout(() => {
-                setFadingPosition((current) => (current === position ? null : current));
-              }, 460);
-            } else {
+                setWarmingPosition((value) => (value === position ? null : value));
+              }, 420);
+            } else if (upcoming === "done") {
               setShakingPosition(position);
               window.setTimeout(() => {
-                setShakingPosition((current) => (current === position ? null : current));
+                setShakingPosition((value) => (value === position ? null : value));
               }, 380);
+            } else {
+              setFadingPosition(position);
+              window.setTimeout(() => {
+                setFadingPosition((value) => (value === position ? null : value));
+              }, 460);
             }
             void mutate(
               { action: "toggle", position },
-              withToggled(gameRef.current, position),
+              withCycled(gameRef.current, position),
             );
           }}
           onReset={() => mutate({ action: "reset" })}
@@ -206,6 +222,7 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
           busy={false}
           fadingPosition={null}
           shakingPosition={null}
+          warmingPosition={null}
           onSave={async () => undefined}
           onShuffle={async () => undefined}
           onEdit={() => undefined}

@@ -10,7 +10,8 @@
     "build": "tsx scripts/migrate.ts --if-env && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test src/lib/bingo.test.ts",
+    "test": "node --require ./scripts/allow-server-only.cjs --import tsx --test src/lib/*.test.ts",
+    "typecheck": "tsc --noEmit",
     "db:migrate": "tsx scripts/migrate.ts",
     "hash-password": "tsx scripts/hash-password.ts"
   },

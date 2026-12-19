@@ -12,13 +12,20 @@ const STATEMENTS = [
     position INTEGER CHECK (position IS NULL OR (position >= 0 AND position < 16)),
     text TEXT NOT NULL CHECK (char_length(text) <= 80),
     done BOOLEAN NOT NULL DEFAULT FALSE,
+    in_progress BOOLEAN NOT NULL DEFAULT FALSE,
     done_at TIMESTAMPTZ,
     PRIMARY KEY (user_id, ordinal),
     CHECK (
       (done = TRUE AND done_at IS NOT NULL)
       OR (done = FALSE AND done_at IS NULL)
-    )
+    ),
+    CHECK (NOT (done AND in_progress))
   )`,
+  `ALTER TABLE goals
+    ADD COLUMN IF NOT EXISTS in_progress BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE goals
+    ADD CONSTRAINT goals_not_done_and_in_progress
+    CHECK (NOT (done AND in_progress))`,
   `CREATE UNIQUE INDEX IF NOT EXISTS goals_user_position_unique
     ON goals (user_id, position)
     WHERE position IS NOT NULL`,

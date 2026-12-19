@@ -5,6 +5,7 @@ export type Goal = {
   position: number | null;
   text: string;
   done: boolean;
+  inProgress: boolean;
   doneAt: string | null;
 };
 
@@ -16,6 +17,7 @@ export type CardView = {
   bingoCount: number;
   blackout: boolean;
   markedCount: number;
+  inProgressCount: number;
   lineCells: number[];
 };
 

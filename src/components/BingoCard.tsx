@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { clampGoalInput, GOAL_COUNT } from "@/lib/goals";
+import { progressCountLabel } from "@/lib/status";
 import type { CardView } from "@/lib/types";
 import { GoalSquare } from "./GoalSquare";
 import { ResetDialog } from "./ResetDialog";
@@ -23,6 +24,7 @@ export function BingoCard({
   busy,
   fadingPosition,
   shakingPosition,
+  warmingPosition,
   onSave,
   onShuffle,
   onEdit,
@@ -35,10 +37,11 @@ export function BingoCard({
   busy: boolean;
   fadingPosition: number | null;
   shakingPosition: number | null;
+  warmingPosition: number | null;
   onSave: (texts: string[]) => Promise<boolean | void>;
   onShuffle: (texts: string[]) => Promise<boolean | void>;
   onEdit: (position: number, text: string) => void;
-  onToggle: (position: number, done: boolean) => void;
+  onToggle: (position: number) => void;
   onReset: () => Promise<boolean | void>;
 }) {
   const serverTexts = textsFrom(card);
@@ -84,7 +87,7 @@ export function BingoCard({
         <h2 id={`${card.userId}-title`}>{mine ? "Your card" : card.displayName}</h2>
         <p className="card-meta">
           {score}
-          <span> · {card.markedCount}/16</span>
+          <span> · {progressCountLabel(card.markedCount, card.inProgressCount)}</span>
         </p>
       </div>
 
@@ -149,6 +152,11 @@ export function BingoCard({
 
       {card.shuffled ? (
         <>
+          {mine && !seasonOver ? (
+            <p className="hint">
+              Tap a square to cycle not started, in progress, then done.
+            </p>
+          ) : null}
           <div className="grid">
             {placed.map((goal, position) => (
               <GoalSquare
@@ -157,12 +165,14 @@ export function BingoCard({
                 position={position}
                 text={goal?.text ?? ""}
                 done={goal?.done ?? false}
+                inProgress={goal?.inProgress ?? false}
                 inLine={card.lineCells.includes(position)}
                 readOnly={readOnly}
                 editing={mine && editing && !seasonOver}
                 fading={fadingPosition === position}
                 shaking={shakingPosition === position}
-                onToggle={() => onToggle(position, goal?.done ?? false)}
+                warming={warmingPosition === position}
+                onToggle={() => onToggle(position)}
                 onEdit={(text) => onEdit(position, text)}
               />
             ))}
