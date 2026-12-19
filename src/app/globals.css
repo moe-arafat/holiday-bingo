@@ -552,7 +552,7 @@ button {
   font-family: var(--font-body), monospace;
   font-size: 18px;
   line-height: 1.15;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
   word-break: normal;
   hyphens: none;
   text-shadow:
@@ -564,6 +564,14 @@ button {
     -2px 2px 0 #fff6e0,
     2px -2px 0 #fff6e0,
     -2px -2px 0 #fff6e0;
+}
+
+.square-text[data-fit="compact"] {
+  font-size: 16px;
+}
+
+.square-text[data-fit="tight"] {
+  font-size: 14px;
 }
 
 .square textarea {
@@ -698,6 +706,14 @@ button {
   .square textarea {
     font-size: 15px;
     line-height: 1.2;
+  }
+
+  .square-text[data-fit="compact"] {
+    font-size: 13px;
+  }
+
+  .square-text[data-fit="tight"] {
+    font-size: 11px;
   }
 }
 

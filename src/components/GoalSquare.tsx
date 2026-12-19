@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { goalWrapParts, isWrapDelimiter } from "@/lib/goal-text";
+import { goalTextFit } from "@/lib/goal-text";
 import { clampGoalInput } from "@/lib/goals";
 import {
   nextStatusHint,
@@ -131,15 +131,9 @@ function squareLabel(
 }
 
 function GoalText({ text }: { text: string }) {
-  const parts = goalWrapParts(text);
   return (
-    <span className="square-text">
-      {parts.map((part, index) => (
-        <span key={`${index}-${part}`}>
-          {part}
-          {isWrapDelimiter(part) ? <wbr /> : null}
-        </span>
-      ))}
+    <span className="square-text" data-fit={goalTextFit(text)}>
+      {text}
     </span>
   );
 }
