@@ -33,7 +33,7 @@ export function ResetDialog({
         <button type="button" className="pixel-btn ghost" onClick={onCancel} disabled={pending}>
           Keep card
         </button>
-        <button type="button" className="pixel-btn" onClick={onConfirm} disabled={pending}>
+        <button type="button" className="pixel-btn red" onClick={onConfirm} disabled={pending}>
           Reset card
         </button>
       </div>

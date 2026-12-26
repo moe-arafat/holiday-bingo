@@ -7,13 +7,9 @@ type Mode = CatPose;
 
 const TOUR: Mode[] = ["walk", "play", "sleep", "sit"];
 const STILLS: Mode[] = ["sleep", "sit"];
-const WALK_FRAME = { w: 56, h: 48, n: 8 };
+const WALK_FRAME = { w: 55, h: 48, n: 8 };
 const PLAY_FRAME = { w: 48, h: 48, n: 8 };
-const WALK_FRAME_MS = 100;
-const WALK_SCALE = 2;
-// Planted paws slide back 2 native pixels each walk frame.
-const WALK_STRIDE_PX = 2;
-const WALK_CONTACT = new Set([0, 4]);
+const WALK_FRAME_MS = 110;
 const PLAY_BEATS = [340, 340, 130, 110, 130, 150, 130, 170];
 const PLAY_LOOP = PLAY_BEATS.reduce((sum, beat) => sum + beat, 0);
 const YARN_KICK = [0, 0, 2, 12, 26, 16, 28, 4];
@@ -44,22 +40,23 @@ export function PixelCat() {
     let modeStarted = last;
     let x = 80;
     let dir: 1 | -1 = 1;
+    let stepCarry = 0;
     let tourIndex = 0;
     let walkMs = 0;
-    let pendingMode: Mode | null = null;
 
     const sizeSheet = (pose: "walk" | "play", frame: { w: number; h: number; n: number }) => {
       const sheet = actor.querySelector<HTMLElement>(`[data-pose="${pose}"]`);
-      if (!sheet) return;
+      const img = sheet?.querySelector("img");
+      if (!sheet || !img) return;
       const scale = 2;
       sheet.style.width = `${frame.w * scale}px`;
       sheet.style.height = `${frame.h * scale}px`;
-      sheet.style.backgroundSize = `${frame.w * frame.n * scale}px ${frame.h * scale}px`;
-      sheet.style.setProperty("--sheet", `${frame.w * frame.n * scale}px`);
+      img.style.width = `${frame.w * frame.n * scale}px`;
+      img.style.height = `${frame.h * scale}px`;
     };
 
     const applySizes = () => {
-      const scale = WALK_SCALE;
+      const scale = 2;
       sizeSheet("walk", WALK_FRAME);
       sizeSheet("play", PLAY_FRAME);
       for (const img of root.querySelectorAll<HTMLImageElement>("img[data-pose], img.pixel-cat-yarn")) {
@@ -74,8 +71,6 @@ export function PixelCat() {
     const setMode = (next: Mode, now: number) => {
       mode = next;
       modeStarted = now;
-      pendingMode = null;
-      if (next === "walk") walkMs = 0;
       root.dataset.catState = next;
     };
 
@@ -102,9 +97,11 @@ export function PixelCat() {
       const walkSheet = actor.querySelector<HTMLElement>('[data-pose="walk"]');
       const playSheet = actor.querySelector<HTMLElement>('[data-pose="play"]');
       const walkFrame = reduce ? 0 : Math.floor(walkMs / WALK_FRAME_MS) % WALK_FRAME.n;
-      if (walkSheet) walkSheet.style.backgroundPosition = `${-walkFrame * WALK_FRAME.w * WALK_SCALE}px 0`;
+      const walkImg = walkSheet?.querySelector("img");
+      if (walkImg) walkImg.style.transform = `translateX(${-walkFrame * WALK_FRAME.w * 2}px)`;
       const playFrame = !reduce && pose === "play" ? frameAt(elapsed, PLAY_BEATS) : 0;
-      if (playSheet) playSheet.style.backgroundPosition = `${-playFrame * PLAY_FRAME.w * 2}px 0`;
+      const playImg = playSheet?.querySelector("img");
+      if (playImg) playImg.style.transform = `translateX(${-playFrame * PLAY_FRAME.w * 2}px)`;
       const outfitFrame = pose === "walk" ? walkFrame : pose === "play" ? playFrame : 0;
       syncCatOutfit(outfit, pose, outfitFrame);
 
@@ -151,8 +148,11 @@ export function PixelCat() {
       if (x > max) x = max;
       if (mode === "walk") {
         walkMs += dt;
-        // Match travel to the planted-paw slide so the feet stay put on the ground.
-        x += dir * WALK_STRIDE_PX * WALK_SCALE * (dt / WALK_FRAME_MS);
+        stepCarry += dt;
+        while (stepCarry >= 28) {
+          stepCarry -= 28;
+          x += dir;
+        }
         if (x < 4) {
           x = 4;
           dir = 1;
@@ -162,17 +162,9 @@ export function PixelCat() {
           dir = -1;
         }
       }
-      const walkFrame = Math.floor(walkMs / WALK_FRAME_MS) % WALK_FRAME.n;
-      if (pendingMode && (mode !== "walk" || WALK_CONTACT.has(walkFrame))) {
+      if (now - modeStarted > durationFor(mode)) {
         tourIndex += 1;
-        setMode(pendingMode, now);
-      } else if (!pendingMode && now - modeStarted > durationFor(mode)) {
-        const next = TOUR[tourIndex + 1] ?? nextMode(mode);
-        if (mode === "walk" && !WALK_CONTACT.has(walkFrame)) pendingMode = next;
-        else {
-          tourIndex += 1;
-          setMode(next, now);
-        }
+        setMode(TOUR[tourIndex] ?? nextMode(mode), now);
       }
       draw(now);
       raf = requestAnimationFrame(tick);
@@ -216,16 +208,14 @@ export function PixelCat() {
       <span ref={z1Ref} className="pixel-cat-z" />
       <span ref={z2Ref} className="pixel-cat-z pixel-cat-z-small" />
       <div ref={actorRef} className="pixel-cat-actor">
-        <div
-          className="pixel-cat-sheet pose-walk"
-          data-pose="walk"
-          style={{ backgroundImage: "url(/cat/walk-sheet.png)" }}
-        />
-        <div
-          className="pixel-cat-sheet pose-play"
-          data-pose="play"
-          style={{ backgroundImage: "url(/cat/play-sheet.png)" }}
-        />
+        <div className="pixel-cat-sheet pose-walk" data-pose="walk">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/cat/walk-sheet.png" alt="" draggable={false} />
+        </div>
+        <div className="pixel-cat-sheet pose-play" data-pose="play">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/cat/play-sheet.png" alt="" draggable={false} />
+        </div>
         {STILLS.map((pose) => (
           // Plain img keeps nearest-neighbour pixels. next/image would resample them.
           // eslint-disable-next-line @next/next/no-img-element

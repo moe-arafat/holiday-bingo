@@ -141,7 +141,7 @@ export function BingoCard({
             {filled > 0 ? (
               <button
                 type="button"
-                className="pixel-btn ghost"
+                className="pixel-btn red"
                 disabled={busy}
                 onClick={() => setConfirming(true)}
               >
@@ -196,7 +196,7 @@ export function BingoCard({
               </button>
               <button
                 type="button"
-                className="pixel-btn ghost"
+                className="pixel-btn red"
                 disabled={busy}
                 onClick={() => setConfirming(true)}
               >

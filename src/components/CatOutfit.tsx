@@ -16,7 +16,8 @@ type Anchor = {
 };
 
 const HAT_PAD = 12;
-const WALK_BOB = [0, 1, 0, 0, 0, 1, 0, 0] as const;
+// Previous walk sheet is 55px wide; the head sits 1px left of the later rebuild.
+const WALK_BOB = [0, -1, -1, 0, 0, -1, -1, 0] as const;
 const PLAY_SHIFT = [0, 0, 0, -1, -1, 0, -1, 0] as const;
 
 export function CatOutfit({ ref }: { ref?: Ref<SVGSVGElement> }) {
@@ -56,13 +57,13 @@ function anchorFor(pose: CatPose, frame: number): Anchor {
   if (pose === "walk") {
     const bob = WALK_BOB[frame] ?? 0;
     return {
-      w: 56,
+      w: 55,
       h: 48,
-      hatX: 7,
+      hatX: 6,
       hatY: 3 + bob,
-      neckX: 7,
+      neckX: 6,
       neckY: 26 + bob,
-      eyeX: 8,
+      eyeX: 7,
       eyeY: 17 + bob,
       eyeSpan: 12,
     };
