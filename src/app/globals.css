@@ -351,6 +351,17 @@ html[data-theme="christmas"] .xmas-tree {
   display: block;
 }
 
+.pixel-cat-outfit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  overflow: visible;
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+  pointer-events: none;
+}
+
 .pixel-cat-yarn {
   position: absolute;
   left: 0;
@@ -695,6 +706,18 @@ html[data-theme="christmas"] .xmas-tree {
   box-shadow:
     0 4px 0 var(--ghost-dark),
     inset 0 0 0 3px var(--ice);
+}
+
+.pixel-btn.red {
+  color: #fff8e7;
+  background: #d7263d;
+  box-shadow:
+    0 4px 0 #8e1224,
+    inset 0 0 0 3px #ffb4a2;
+}
+
+.pixel-btn.red:active:not(:disabled) {
+  box-shadow: inset 0 0 0 3px #ffb4a2;
 }
 
 .pixel-btn:disabled {

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { CatOutfit, syncCatOutfit, type CatPose } from "./CatOutfit";
 
-type Mode = "walk" | "play" | "sleep" | "sit";
+type Mode = CatPose;
 
 const TOUR: Mode[] = ["walk", "play", "sleep", "sit"];
 const STILLS: Mode[] = ["sleep", "sit"];
@@ -20,6 +21,7 @@ export function PixelCat() {
   const yarnRef = useRef<HTMLImageElement>(null);
   const z1Ref = useRef<HTMLSpanElement>(null);
   const z2Ref = useRef<HTMLSpanElement>(null);
+  const outfitRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -27,7 +29,8 @@ export function PixelCat() {
     const yarn = yarnRef.current;
     const z1 = z1Ref.current;
     const z2 = z2Ref.current;
-    if (!root || !actor || !yarn || !z1 || !z2) return;
+    const outfit = outfitRef.current;
+    if (!root || !actor || !yarn || !z1 || !z2 || !outfit) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0;
@@ -96,6 +99,8 @@ export function PixelCat() {
       if (walkSheet) walkSheet.style.backgroundPosition = `${-walkFrame * WALK_FRAME.w * 2}px 0`;
       const playFrame = !reduce && pose === "play" ? frameAt(elapsed, PLAY_BEATS) : 0;
       if (playSheet) playSheet.style.backgroundPosition = `${-playFrame * PLAY_FRAME.w * 2}px 0`;
+      const outfitFrame = pose === "walk" ? walkFrame : pose === "play" ? playFrame : 0;
+      syncCatOutfit(outfit, pose, outfitFrame);
 
       if (pose === "play" && !reduce) {
         const kick = YARN_KICK[playFrame] ?? 0;
@@ -215,6 +220,7 @@ export function PixelCat() {
           // eslint-disable-next-line @next/next/no-img-element
           <img key={pose} data-pose={pose} src={`/cat/${pose}.png`} alt="" draggable={false} />
         ))}
+        <CatOutfit ref={outfitRef} />
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img ref={yarnRef} className="pixel-cat-yarn" src="/cat/yarn.png" alt="" draggable={false} />
