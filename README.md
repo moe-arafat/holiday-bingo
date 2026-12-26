@@ -1,6 +1,8 @@
 # Christmas Bingo
 
-A two-player Christmas bingo site for Moe and Hyeiin. Each player writes 16 goals, shuffles them onto a 4×4 card once, and marks squares through December 31, 2027 UTC. After that the cards are read-only and the final score stays up.
+A two-player bingo site for Moe and Hyeiin. Each player writes 16 goals, shuffles them onto a 4×4 card once, and marks squares through December 31, 2027 UTC. After that the cards are read-only and the final score stays up.
+
+The page theme follows the America/Toronto calendar: winter, spring, summer, and fall, with New Year's, Valentine's, Halloween, and Christmas taking over on their dates. Auto is the default. Either player can preview another theme from the header picker; that choice stays in the browser only.
 
 There is no sign-up. Usernames are `moe` and `hyeiin` (case does not matter).
 
