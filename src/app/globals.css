@@ -1,6 +1,10 @@
-:root {
+:root,
+html[data-theme="christmas"] {
   --night: #07111f;
   --night-2: #123056;
+  --sky-top: #050b16;
+  --sky-mid: #123056;
+  --sky-bottom: #1a4a78;
   --pine: #1f6b3a;
   --pine-dark: #0e3d22;
   --red: #d7263d;
@@ -11,7 +15,197 @@
   --ice: #d7e6f5;
   --ink: #1b1420;
   --panel: rgba(10, 28, 22, 0.94);
+  --shadow: #050b16;
+  --ghost: #10243f;
+  --ghost-dark: #07111f;
+  --btn-inset: #ffb4a2;
+  --gold-inset: #fff3bf;
+  --green-inset: #8fd4a4;
+  --square: #f7fbff;
+  --square-text: #fff6e0;
   color-scheme: dark;
+}
+
+html[data-theme="winter"] {
+  --night: #071422;
+  --night-2: #1a3d5c;
+  --sky-top: #06101c;
+  --sky-mid: #16324f;
+  --sky-bottom: #2a5578;
+  --pine: #3d7a96;
+  --pine-dark: #1f4a60;
+  --red: #4d7ea8;
+  --red-dark: #2a4d6c;
+  --gold: #e8f1c8;
+  --gold-dark: #7a8a4a;
+  --snow: #f4f9ff;
+  --ice: #d7e6f5;
+  --ink: #14202c;
+  --panel: rgba(10, 24, 38, 0.94);
+  --shadow: #040b14;
+  --ghost: #14304a;
+  --ghost-dark: #071422;
+  --btn-inset: #c5d8ea;
+  --gold-inset: #f7fbff;
+  --green-inset: #b7d4e4;
+  --square: #f4f9ff;
+  --square-text: #eef6ff;
+}
+
+html[data-theme="spring"] {
+  --night: #1a332c;
+  --night-2: #2f5a4a;
+  --sky-top: #7ec4ea;
+  --sky-mid: #9fd4f0;
+  --sky-bottom: #c8ebc0;
+  --pine: #2f8f5a;
+  --pine-dark: #1a5a38;
+  --red: #d46a8a;
+  --red-dark: #8a3a52;
+  --gold: #ffe08a;
+  --gold-dark: #8a6412;
+  --snow: #fff8fb;
+  --ice: #f4dce4;
+  --ink: #2a1820;
+  --panel: rgba(28, 48, 40, 0.94);
+  --shadow: #14241e;
+  --ghost: #2a4a40;
+  --ghost-dark: #1a332c;
+  --btn-inset: #f4b8c8;
+  --gold-inset: #fff6cc;
+  --green-inset: #b6e08a;
+  --square: #fff8fb;
+  --square-text: #fff4f7;
+}
+
+html[data-theme="summer"] {
+  --night: #123044;
+  --night-2: #1d5270;
+  --sky-top: #3aa0dc;
+  --sky-mid: #6ec4f0;
+  --sky-bottom: #f2d48a;
+  --pine: #2f8f4e;
+  --pine-dark: #1a5a30;
+  --red: #e07a2f;
+  --red-dark: #8a4414;
+  --gold: #ffe27a;
+  --gold-dark: #8a6412;
+  --snow: #fffaf0;
+  --ice: #ffe9b8;
+  --ink: #1b2414;
+  --panel: rgba(16, 42, 36, 0.94);
+  --shadow: #0c1c18;
+  --ghost: #1d4a40;
+  --ghost-dark: #123044;
+  --btn-inset: #ffd0a8;
+  --gold-inset: #fff6cc;
+  --green-inset: #b6e08a;
+  --square: #fffaf0;
+  --square-text: #fff6e0;
+}
+
+html[data-theme="fall"] {
+  --night: #2a140c;
+  --night-2: #5a2c18;
+  --sky-top: #c98412;
+  --sky-mid: #e0a04a;
+  --sky-bottom: #8a3d24;
+  --pine: #8a3d24;
+  --pine-dark: #5a2414;
+  --red: #d7263d;
+  --red-dark: #8e1224;
+  --gold: #f2c14e;
+  --gold-dark: #8a6412;
+  --snow: #fff6e8;
+  --ice: #f0d2a8;
+  --ink: #2a140c;
+  --panel: rgba(42, 20, 12, 0.94);
+  --shadow: #1a0c08;
+  --ghost: #4a2418;
+  --ghost-dark: #2a140c;
+  --btn-inset: #ffb4a2;
+  --gold-inset: #fff3bf;
+  --green-inset: #e0a070;
+  --square: #fff6e8;
+  --square-text: #fff1d6;
+}
+
+html[data-theme="new-year"] {
+  --night: #050814;
+  --night-2: #123056;
+  --sky-top: #03050c;
+  --sky-mid: #0c1830;
+  --sky-bottom: #1a3358;
+  --pine: #c9a227;
+  --pine-dark: #8a6412;
+  --red: #d7263d;
+  --red-dark: #8e1224;
+  --gold: #f2c14e;
+  --gold-dark: #8a6412;
+  --snow: #f7fbff;
+  --ice: #d7e6f5;
+  --ink: #1b1420;
+  --panel: rgba(8, 14, 32, 0.94);
+  --shadow: #02040a;
+  --ghost: #10243f;
+  --ghost-dark: #050814;
+  --btn-inset: #ffb4a2;
+  --gold-inset: #fff3bf;
+  --green-inset: #ffe9a8;
+  --square: #f7fbff;
+  --square-text: #fff6e0;
+}
+
+html[data-theme="valentines"] {
+  --night: #3a1420;
+  --night-2: #6a2a3c;
+  --sky-top: #e89aaf;
+  --sky-mid: #f4b8c8;
+  --sky-bottom: #f7d6c8;
+  --pine: #c45a72;
+  --pine-dark: #8a3a52;
+  --red: #d7263d;
+  --red-dark: #8e1224;
+  --gold: #f6d36a;
+  --gold-dark: #8a6412;
+  --snow: #fff8f6;
+  --ice: #f7d6c8;
+  --ink: #2a1420;
+  --panel: rgba(58, 20, 32, 0.94);
+  --shadow: #240c14;
+  --ghost: #5a2434;
+  --ghost-dark: #3a1420;
+  --btn-inset: #f4b8c8;
+  --gold-inset: #fff3bf;
+  --green-inset: #f4b8c8;
+  --square: #fff8f6;
+  --square-text: #fff4f0;
+}
+
+html[data-theme="halloween"] {
+  --night: #120818;
+  --night-2: #3a2458;
+  --sky-top: #0c0614;
+  --sky-mid: #2a1840;
+  --sky-bottom: #5a2d82;
+  --pine: #8a5ad4;
+  --pine-dark: #5a2d82;
+  --red: #d7263d;
+  --red-dark: #8e1224;
+  --gold: #f2c14e;
+  --gold-dark: #8a6412;
+  --snow: #fff6e8;
+  --ice: #e8c8f0;
+  --ink: #1b1420;
+  --panel: rgba(28, 14, 40, 0.94);
+  --shadow: #0a0610;
+  --ghost: #3a2458;
+  --ghost-dark: #120818;
+  --btn-inset: #ffb4a2;
+  --gold-inset: #fff3bf;
+  --green-inset: #d4b8f0;
+  --square: #fff6e8;
+  --square-text: #fff1d6;
 }
 
 * {
@@ -22,12 +216,14 @@ html,
 body {
   margin: 0;
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
   min-height: 100vh;
   color: var(--snow);
-  background: linear-gradient(#050b16 0%, #123056 58%, #1a4a78 100%);
+  background: linear-gradient(var(--sky-top) 0%, var(--sky-mid) 58%, var(--sky-bottom) 100%);
   font-family: var(--font-body), monospace;
   font-size: 22px;
   line-height: 1.15;
@@ -66,7 +262,23 @@ button {
   min-height: 180px;
 }
 
-.snow {
+.theme-scene {
+  display: none;
+}
+
+html[data-theme="winter"] .theme-scene[data-scene="winter"],
+html[data-theme="spring"] .theme-scene[data-scene="spring"],
+html[data-theme="summer"] .theme-scene[data-scene="summer"],
+html[data-theme="fall"] .theme-scene[data-scene="fall"],
+html[data-theme="new-year"] .theme-scene[data-scene="new-year"],
+html[data-theme="valentines"] .theme-scene[data-scene="valentines"],
+html[data-theme="halloween"] .theme-scene[data-scene="halloween"],
+html[data-theme="christmas"] .theme-scene[data-scene="christmas"] {
+  display: block;
+}
+
+.snow,
+.ambient {
   position: fixed;
   inset: 0;
   z-index: 1;
@@ -76,6 +288,7 @@ button {
 }
 
 .xmas-tree {
+  display: none;
   position: fixed;
   z-index: 1;
   right: 24px;
@@ -83,6 +296,10 @@ button {
   width: 210px;
   height: 300px;
   pointer-events: none;
+}
+
+html[data-theme="christmas"] .xmas-tree {
+  display: block;
 }
 
 .tree-light {
@@ -153,10 +370,10 @@ button {
   height: 12px;
   opacity: 0;
   background:
-    linear-gradient(#1f6b3a, #1f6b3a) 0 0 / 12px 2px no-repeat,
-    linear-gradient(#1f6b3a, #1f6b3a) 8px 4px / 2px 2px no-repeat,
-    linear-gradient(#1f6b3a, #1f6b3a) 4px 7px / 2px 2px no-repeat,
-    linear-gradient(#1f6b3a, #1f6b3a) 0 10px / 12px 2px no-repeat;
+    linear-gradient(var(--pine), var(--pine)) 0 0 / 12px 2px no-repeat,
+    linear-gradient(var(--pine), var(--pine)) 8px 4px / 2px 2px no-repeat,
+    linear-gradient(var(--pine), var(--pine)) 4px 7px / 2px 2px no-repeat,
+    linear-gradient(var(--pine), var(--pine)) 0 10px / 12px 2px no-repeat;
   pointer-events: none;
 }
 
@@ -174,7 +391,8 @@ button {
 
 .topbar,
 .who,
-.brand {
+.brand,
+.topbar-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -184,6 +402,47 @@ button {
 .topbar {
   justify-content: space-between;
   margin-bottom: 14px;
+}
+
+.topbar-tools {
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.theme-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.theme-picker-kicker {
+  font-family: var(--font-display), monospace;
+  font-size: 8px;
+  color: var(--ice);
+  white-space: nowrap;
+}
+
+.theme-picker-select {
+  min-height: 44px;
+  width: min(220px, 100%);
+  max-width: min(220px, 100%);
+  min-width: 0;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--square);
+  border: 0;
+  box-shadow: inset 0 0 0 4px var(--pine);
+  font-family: var(--font-display), monospace;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.theme-picker-select:focus-visible {
+  outline: 4px solid var(--red);
+  outline-offset: 2px;
 }
 
 .title {
@@ -260,7 +519,7 @@ button {
   border: 4px solid var(--gold);
   box-shadow:
     0 0 0 4px var(--pine),
-    8px 8px 0 #050b16;
+    8px 8px 0 var(--shadow);
 }
 
 .panel,
@@ -388,7 +647,7 @@ button {
   min-height: 44px;
   padding: 8px;
   color: var(--ink);
-  background: var(--snow);
+  background: var(--square);
   border: 0;
   box-shadow: inset 0 0 0 4px var(--pine);
 }
@@ -410,7 +669,7 @@ button {
   border: 0;
   box-shadow:
     0 4px 0 var(--red-dark),
-    inset 0 0 0 3px #ffb4a2;
+    inset 0 0 0 3px var(--btn-inset);
   cursor: pointer;
   font-size: 10px;
   line-height: 1.4;
@@ -421,20 +680,20 @@ button {
   background: var(--gold);
   box-shadow:
     0 4px 0 var(--gold-dark),
-    inset 0 0 0 3px #fff3bf;
+    inset 0 0 0 3px var(--gold-inset);
 }
 
 .pixel-btn.green {
   background: var(--pine);
   box-shadow:
     0 4px 0 var(--pine-dark),
-    inset 0 0 0 3px #8fd4a4;
+    inset 0 0 0 3px var(--green-inset);
 }
 
 .pixel-btn.ghost {
-  background: #10243f;
+  background: var(--ghost);
   box-shadow:
-    0 4px 0 #07111f,
+    0 4px 0 var(--ghost-dark),
     inset 0 0 0 3px var(--ice);
 }
 
@@ -445,7 +704,7 @@ button {
 
 .pixel-btn:active:not(:disabled) {
   transform: translateY(4px);
-  box-shadow: inset 0 0 0 3px #ffb4a2;
+  box-shadow: inset 0 0 0 3px var(--btn-inset);
 }
 
 .actions {
@@ -478,7 +737,7 @@ button {
   padding: 8px 6px 12px;
   overflow: visible;
   color: var(--ink);
-  background: var(--snow);
+  background: var(--square);
   border: 0;
   box-shadow: inset 0 0 0 4px var(--pine);
   text-align: center;
@@ -556,14 +815,14 @@ button {
   word-break: normal;
   hyphens: none;
   text-shadow:
-    2px 0 0 #fff6e0,
-    -2px 0 0 #fff6e0,
-    0 2px 0 #fff6e0,
-    0 -2px 0 #fff6e0,
-    2px 2px 0 #fff6e0,
-    -2px 2px 0 #fff6e0,
-    2px -2px 0 #fff6e0,
-    -2px -2px 0 #fff6e0;
+    2px 0 0 var(--square-text),
+    -2px 0 0 var(--square-text),
+    0 2px 0 var(--square-text),
+    0 -2px 0 var(--square-text),
+    2px 2px 0 var(--square-text),
+    -2px 2px 0 var(--square-text),
+    2px -2px 0 var(--square-text),
+    -2px -2px 0 var(--square-text);
 }
 
 .square-text[data-fit="compact"] {
@@ -605,7 +864,7 @@ button {
 }
 
 .pixel-dialog::backdrop {
-  background: rgba(5, 11, 22, 0.72);
+  background: color-mix(in srgb, var(--shadow) 72%, transparent);
 }
 
 .pixel-dialog p {
@@ -629,7 +888,7 @@ button {
   box-shadow:
     0 0 0 4px var(--gold),
     0 0 0 8px var(--red),
-    10px 10px 0 #050b16;
+    10px 10px 0 var(--shadow);
 }
 
 .flourish-title {
@@ -657,7 +916,7 @@ button {
 
 .flourish-backdrop {
   z-index: 6;
-  background: rgba(5, 11, 22, 0.55);
+  background: color-mix(in srgb, var(--shadow) 55%, transparent);
   pointer-events: auto;
 }
 
@@ -746,12 +1005,39 @@ button {
     height: 46vh;
   }
 
-  .xmas-tree {
+  html[data-theme="christmas"] .xmas-tree {
     width: 250px;
     height: 360px;
     right: 3vw;
     bottom: 0;
   }
+}
+
+html[data-theme="spring"] .title,
+html[data-theme="summer"] .title,
+html[data-theme="fall"] .title,
+html[data-theme="valentines"] .title {
+  color: var(--ink);
+  text-shadow: 3px 3px 0 rgba(255, 248, 240, 0.7);
+}
+
+html[data-theme="spring"] .countdown-label,
+html[data-theme="summer"] .countdown-label,
+html[data-theme="fall"] .countdown-label,
+html[data-theme="valentines"] .countdown-label,
+html[data-theme="spring"] .countdown-time,
+html[data-theme="summer"] .countdown-time,
+html[data-theme="fall"] .countdown-time,
+html[data-theme="valentines"] .countdown-time,
+html[data-theme="spring"] .player-name,
+html[data-theme="summer"] .player-name,
+html[data-theme="fall"] .player-name,
+html[data-theme="valentines"] .player-name,
+html[data-theme="spring"] .theme-picker-kicker,
+html[data-theme="summer"] .theme-picker-kicker,
+html[data-theme="fall"] .theme-picker-kicker,
+html[data-theme="valentines"] .theme-picker-kicker {
+  color: var(--ink);
 }
 
 @media (max-width: 899px) {
@@ -767,11 +1053,20 @@ button {
     padding-bottom: 16px;
   }
 
-  .xmas-tree {
+  html[data-theme="christmas"] .xmas-tree {
     width: 92px;
     height: 124px;
     right: 8px;
     bottom: 6px;
+  }
+
+  .theme-picker-kicker {
+    display: none;
+  }
+
+  .theme-picker-select {
+    width: min(196px, calc(100vw - 24px));
+    max-width: min(196px, calc(100vw - 24px));
   }
 
   .scene {

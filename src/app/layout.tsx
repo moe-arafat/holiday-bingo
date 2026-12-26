@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Press_Start_2P, VT323 } from "next/font/google";
+import { Ambient } from "@/components/Ambient";
 import { ChristmasTree } from "@/components/ChristmasTree";
 import { PixelCat } from "@/components/PixelCat";
-import { Scene } from "@/components/Scene";
-import { Snow } from "@/components/Snow";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { ThemeScenes } from "@/components/ThemeScenes";
+import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const display = Press_Start_2P({
@@ -24,7 +26,7 @@ const body = VT323({
 export const metadata: Metadata = {
   title: "2027 Bingo",
   description:
-    "A two-player Christmas bingo card for Moe and Hyeiin, through December 31, 2027.",
+    "A two-player bingo card for Moe and Hyeiin, through December 31, 2027.",
   robots: { index: false, follow: false },
 };
 
@@ -37,13 +39,24 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`}>
+    <html
+      lang="en"
+      className={`${display.variable} ${body.variable}`}
+      data-theme="christmas"
+      data-theme-mode="auto"
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body>
-        <Scene />
-        <ChristmasTree />
-        <Snow />
-        <PixelCat />
-        {children}
+        <ThemeProvider>
+          <ThemeScenes />
+          <ChristmasTree />
+          <Ambient />
+          <PixelCat />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

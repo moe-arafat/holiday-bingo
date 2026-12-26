@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ThemePicker } from "./ThemePicker";
 
 export function SiteHeader({ children }: { children?: ReactNode }) {
   return (
@@ -11,7 +12,10 @@ export function SiteHeader({ children }: { children?: ReactNode }) {
         </p>
         <h1 className="title">2027 Bingo</h1>
       </div>
-      {children}
+      <div className="topbar-tools">
+        <ThemePicker />
+        {children}
+      </div>
     </header>
   );
 }
