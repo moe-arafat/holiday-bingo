@@ -1,14 +1,19 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { CatOutfit, syncCatOutfit, type CatPose } from "./CatOutfit";
 
-type Mode = "walk" | "play" | "sleep" | "sit";
+type Mode = CatPose;
 
 const TOUR: Mode[] = ["walk", "play", "sleep", "sit"];
 const STILLS: Mode[] = ["sleep", "sit"];
-const WALK_FRAME = { w: 55, h: 48, n: 8 };
+const WALK_FRAME = { w: 56, h: 48, n: 8 };
 const PLAY_FRAME = { w: 48, h: 48, n: 8 };
-const WALK_FRAME_MS = 110;
+const WALK_FRAME_MS = 100;
+const WALK_SCALE = 2;
+// Planted paws slide back 2 native pixels each walk frame.
+const WALK_STRIDE_PX = 2;
+const WALK_CONTACT = new Set([0, 4]);
 const PLAY_BEATS = [340, 340, 130, 110, 130, 150, 130, 170];
 const PLAY_LOOP = PLAY_BEATS.reduce((sum, beat) => sum + beat, 0);
 const YARN_KICK = [0, 0, 2, 12, 26, 16, 28, 4];
@@ -20,6 +25,7 @@ export function PixelCat() {
   const yarnRef = useRef<HTMLImageElement>(null);
   const z1Ref = useRef<HTMLSpanElement>(null);
   const z2Ref = useRef<HTMLSpanElement>(null);
+  const outfitRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -27,7 +33,8 @@ export function PixelCat() {
     const yarn = yarnRef.current;
     const z1 = z1Ref.current;
     const z2 = z2Ref.current;
-    if (!root || !actor || !yarn || !z1 || !z2) return;
+    const outfit = outfitRef.current;
+    if (!root || !actor || !yarn || !z1 || !z2 || !outfit) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0;
@@ -37,9 +44,9 @@ export function PixelCat() {
     let modeStarted = last;
     let x = 80;
     let dir: 1 | -1 = 1;
-    let stepCarry = 0;
     let tourIndex = 0;
     let walkMs = 0;
+    let pendingMode: Mode | null = null;
 
     const sizeSheet = (pose: "walk" | "play", frame: { w: number; h: number; n: number }) => {
       const sheet = actor.querySelector<HTMLElement>(`[data-pose="${pose}"]`);
@@ -52,7 +59,7 @@ export function PixelCat() {
     };
 
     const applySizes = () => {
-      const scale = 2;
+      const scale = WALK_SCALE;
       sizeSheet("walk", WALK_FRAME);
       sizeSheet("play", PLAY_FRAME);
       for (const img of root.querySelectorAll<HTMLImageElement>("img[data-pose], img.pixel-cat-yarn")) {
@@ -67,6 +74,8 @@ export function PixelCat() {
     const setMode = (next: Mode, now: number) => {
       mode = next;
       modeStarted = now;
+      pendingMode = null;
+      if (next === "walk") walkMs = 0;
       root.dataset.catState = next;
     };
 
@@ -93,9 +102,11 @@ export function PixelCat() {
       const walkSheet = actor.querySelector<HTMLElement>('[data-pose="walk"]');
       const playSheet = actor.querySelector<HTMLElement>('[data-pose="play"]');
       const walkFrame = reduce ? 0 : Math.floor(walkMs / WALK_FRAME_MS) % WALK_FRAME.n;
-      if (walkSheet) walkSheet.style.backgroundPosition = `${-walkFrame * WALK_FRAME.w * 2}px 0`;
+      if (walkSheet) walkSheet.style.backgroundPosition = `${-walkFrame * WALK_FRAME.w * WALK_SCALE}px 0`;
       const playFrame = !reduce && pose === "play" ? frameAt(elapsed, PLAY_BEATS) : 0;
       if (playSheet) playSheet.style.backgroundPosition = `${-playFrame * PLAY_FRAME.w * 2}px 0`;
+      const outfitFrame = pose === "walk" ? walkFrame : pose === "play" ? playFrame : 0;
+      syncCatOutfit(outfit, pose, outfitFrame);
 
       if (pose === "play" && !reduce) {
         const kick = YARN_KICK[playFrame] ?? 0;
@@ -140,11 +151,8 @@ export function PixelCat() {
       if (x > max) x = max;
       if (mode === "walk") {
         walkMs += dt;
-        stepCarry += dt;
-        while (stepCarry >= 28) {
-          stepCarry -= 28;
-          x += dir;
-        }
+        // Match travel to the planted-paw slide so the feet stay put on the ground.
+        x += dir * WALK_STRIDE_PX * WALK_SCALE * (dt / WALK_FRAME_MS);
         if (x < 4) {
           x = 4;
           dir = 1;
@@ -154,9 +162,17 @@ export function PixelCat() {
           dir = -1;
         }
       }
-      if (now - modeStarted > durationFor(mode)) {
+      const walkFrame = Math.floor(walkMs / WALK_FRAME_MS) % WALK_FRAME.n;
+      if (pendingMode && (mode !== "walk" || WALK_CONTACT.has(walkFrame))) {
         tourIndex += 1;
-        setMode(TOUR[tourIndex] ?? nextMode(mode), now);
+        setMode(pendingMode, now);
+      } else if (!pendingMode && now - modeStarted > durationFor(mode)) {
+        const next = TOUR[tourIndex + 1] ?? nextMode(mode);
+        if (mode === "walk" && !WALK_CONTACT.has(walkFrame)) pendingMode = next;
+        else {
+          tourIndex += 1;
+          setMode(next, now);
+        }
       }
       draw(now);
       raf = requestAnimationFrame(tick);
@@ -215,6 +231,7 @@ export function PixelCat() {
           // eslint-disable-next-line @next/next/no-img-element
           <img key={pose} data-pose={pose} src={`/cat/${pose}.png`} alt="" draggable={false} />
         ))}
+        <CatOutfit ref={outfitRef} />
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img ref={yarnRef} className="pixel-cat-yarn" src="/cat/yarn.png" alt="" draggable={false} />
