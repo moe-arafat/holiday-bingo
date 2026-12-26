@@ -46,12 +46,13 @@ export function PixelCat() {
 
     const sizeSheet = (pose: "walk" | "play", frame: { w: number; h: number; n: number }) => {
       const sheet = actor.querySelector<HTMLElement>(`[data-pose="${pose}"]`);
-      if (!sheet) return;
+      const img = sheet?.querySelector("img");
+      if (!sheet || !img) return;
       const scale = 2;
       sheet.style.width = `${frame.w * scale}px`;
       sheet.style.height = `${frame.h * scale}px`;
-      sheet.style.backgroundSize = `${frame.w * frame.n * scale}px ${frame.h * scale}px`;
-      sheet.style.setProperty("--sheet", `${frame.w * frame.n * scale}px`);
+      img.style.width = `${frame.w * frame.n * scale}px`;
+      img.style.height = `${frame.h * scale}px`;
     };
 
     const applySizes = () => {
@@ -96,9 +97,11 @@ export function PixelCat() {
       const walkSheet = actor.querySelector<HTMLElement>('[data-pose="walk"]');
       const playSheet = actor.querySelector<HTMLElement>('[data-pose="play"]');
       const walkFrame = reduce ? 0 : Math.floor(walkMs / WALK_FRAME_MS) % WALK_FRAME.n;
-      if (walkSheet) walkSheet.style.backgroundPosition = `${-walkFrame * WALK_FRAME.w * 2}px 0`;
+      const walkImg = walkSheet?.querySelector("img");
+      if (walkImg) walkImg.style.transform = `translateX(${-walkFrame * WALK_FRAME.w * 2}px)`;
       const playFrame = !reduce && pose === "play" ? frameAt(elapsed, PLAY_BEATS) : 0;
-      if (playSheet) playSheet.style.backgroundPosition = `${-playFrame * PLAY_FRAME.w * 2}px 0`;
+      const playImg = playSheet?.querySelector("img");
+      if (playImg) playImg.style.transform = `translateX(${-playFrame * PLAY_FRAME.w * 2}px)`;
       const outfitFrame = pose === "walk" ? walkFrame : pose === "play" ? playFrame : 0;
       syncCatOutfit(outfit, pose, outfitFrame);
 
@@ -205,16 +208,14 @@ export function PixelCat() {
       <span ref={z1Ref} className="pixel-cat-z" />
       <span ref={z2Ref} className="pixel-cat-z pixel-cat-z-small" />
       <div ref={actorRef} className="pixel-cat-actor">
-        <div
-          className="pixel-cat-sheet pose-walk"
-          data-pose="walk"
-          style={{ backgroundImage: "url(/cat/walk-sheet.png)" }}
-        />
-        <div
-          className="pixel-cat-sheet pose-play"
-          data-pose="play"
-          style={{ backgroundImage: "url(/cat/play-sheet.png)" }}
-        />
+        <div className="pixel-cat-sheet pose-walk" data-pose="walk">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/cat/walk-sheet.png" alt="" draggable={false} />
+        </div>
+        <div className="pixel-cat-sheet pose-play" data-pose="play">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/cat/play-sheet.png" alt="" draggable={false} />
+        </div>
         {STILLS.map((pose) => (
           // Plain img keeps nearest-neighbour pixels. next/image would resample them.
           // eslint-disable-next-line @next/next/no-img-element

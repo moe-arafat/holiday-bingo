@@ -339,9 +339,16 @@ html[data-theme="christmas"] .xmas-tree {
 
 .pixel-cat-sheet {
   display: none;
-  image-rendering: pixelated;
-  background-repeat: no-repeat;
+  overflow: hidden;
   pointer-events: none;
+}
+
+.pixel-cat-sheet img {
+  display: block;
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
 }
 
 .pixel-cat[data-cat-state="walk"] .pose-walk,
