@@ -9,6 +9,7 @@ import {
   withEdited,
   withStatus,
 } from "@/lib/bingo";
+import { cueCat } from "@/lib/cat-cues";
 import { nextCheer } from "@/lib/cheers";
 import { sinceLastVisit, sinceLastVisitText } from "@/lib/news";
 import { otherPlayer } from "@/lib/players";
@@ -57,9 +58,16 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
   const undoId = useRef(0);
 
   const publish = useCallback((next: GamePayload) => {
-    const nextFlourish = detectFlourish(gameRef.current, next);
+    const previous = gameRef.current;
+    const nextFlourish = detectFlourish(previous, next);
     gameRef.current = next;
     setGame(next);
+    const friendId = otherPlayer(next.me);
+    if (nextFlourish) {
+      cueCat("bingo");
+    } else if (next.cards[friendId].markedCount > previous.cards[friendId].markedCount) {
+      cueCat("friend-done");
+    }
     if (!nextFlourish) return;
     setFlourish((current) => {
       if (!current) return nextFlourish;
