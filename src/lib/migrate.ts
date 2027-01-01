@@ -42,6 +42,20 @@ const STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS login_attempts_username_idx
     ON login_attempts (username, attempted_at)
     WHERE success = FALSE`,
+  `CREATE TABLE IF NOT EXISTS cheers (
+    from_user TEXT NOT NULL,
+    to_user TEXT NOT NULL,
+    ordinal INTEGER NOT NULL,
+    emoji TEXT NOT NULL CHECK (char_length(emoji) <= 8),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (from_user, to_user, ordinal),
+    FOREIGN KEY (to_user, ordinal) REFERENCES goals (user_id, ordinal) ON DELETE CASCADE
+  )`,
+  `CREATE TABLE IF NOT EXISTS push_subscriptions (
+    endpoint TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
   `INSERT INTO cards (user_id)
     VALUES ('moe'), ('hyeiin')
     ON CONFLICT (user_id) DO NOTHING`,
@@ -67,6 +81,8 @@ const SCHEMA_READY = `SELECT
   to_regclass('public.goals_user_position_unique') IS NOT NULL
   AND to_regclass('public.login_attempts_ip_idx') IS NOT NULL
   AND to_regclass('public.login_attempts_username_idx') IS NOT NULL
+  AND to_regclass('public.cheers') IS NOT NULL
+  AND to_regclass('public.push_subscriptions') IS NOT NULL
   AND EXISTS (
     SELECT 1 FROM pg_constraint WHERE conname = 'goals_not_done_and_in_progress'
   )

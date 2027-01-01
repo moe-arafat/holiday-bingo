@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { describeError, GameError } from "@/lib/errors";
 import { applyCardAction } from "@/lib/game";
 import { rejectCrossOrigin } from "@/lib/http";
+import { notifyPlayer } from "@/lib/push";
 import { refreshSessionCookie } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -20,7 +21,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    return NextResponse.json(await applyCardAction(session.userId, body));
+    const game = await applyCardAction(session.userId, body, (to) => {
+      after(() => notifyPlayer(to));
+    });
+    return NextResponse.json(game);
   } catch (error) {
     if (error instanceof GameError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

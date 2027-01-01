@@ -1271,3 +1271,40 @@ html[data-theme="valentines"] .theme-picker-kicker {
   white-space: nowrap;
   border: 0;
 }
+
+.cheer-badge {
+  position: absolute;
+  top: -10px;
+  left: -8px;
+  z-index: 3;
+  font-size: 22px;
+  line-height: 1;
+  filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+}
+
+.square.cheerable {
+  cursor: pointer;
+}
+
+.news-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 8px 8px 8px 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 3px var(--gold);
+  font-family: var(--font-body), monospace;
+}
+
+.news-bar p {
+  margin: 0;
+}
+
+.notify-hint {
+  margin: 0;
+  font-size: 10px;
+  max-width: 24ch;
+}

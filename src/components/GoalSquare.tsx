@@ -25,6 +25,8 @@ export function GoalSquare({
   warming,
   onToggle,
   onEdit,
+  cheer = null,
+  onCheer,
 }: {
   userId: string;
   position: number;
@@ -39,6 +41,8 @@ export function GoalSquare({
   warming: boolean;
   onToggle: () => void;
   onEdit: (text: string) => void;
+  cheer?: string | null;
+  onCheer?: () => void;
 }) {
   const [value, setValue] = useState(text);
   const [focused, setFocused] = useState(false);
@@ -62,6 +66,12 @@ export function GoalSquare({
   ) : null;
   const badge = status === "in_progress" ? <WipBadge /> : null;
   const stateText = statusLabel(status);
+  const cheerBadge = cheer ? (
+    <span className="cheer-badge" aria-hidden="true">
+      {cheer}
+    </span>
+  ) : null;
+  const cheerText = cheer ? ` Cheered ${cheer}.` : "";
 
   if (editing && !readOnly) {
     return (
@@ -87,13 +97,30 @@ export function GoalSquare({
     );
   }
 
+  if (readOnly && onCheer) {
+    return (
+      <button
+        type="button"
+        className={`${className} cheerable`}
+        aria-label={`${squareLabel(position, text, status, true)}${cheerText} Tap to cheer.`}
+        onClick={onCheer}
+      >
+        <GoalText text={text} />
+        {badge}
+        {paint}
+        {cheerBadge}
+      </button>
+    );
+  }
+
   if (readOnly) {
     return (
-      <div className={className} aria-label={squareLabel(position, text, status, true)}>
+      <div className={className} aria-label={`${squareLabel(position, text, status, true)}${cheerText}`}>
         <GoalText text={text} />
         <span className="sr-only">{stateText}.</span>
         {badge}
         {paint}
+        {cheerBadge}
       </div>
     );
   }
@@ -103,12 +130,13 @@ export function GoalSquare({
       type="button"
       className={className}
       aria-pressed={pressedState(status)}
-      aria-label={squareLabel(position, text, status, false)}
+      aria-label={`${squareLabel(position, text, status, false)}${cheerText}`}
       onClick={onToggle}
     >
       <GoalText text={text} />
       {badge}
       {paint}
+      {cheerBadge}
     </button>
   );
 }

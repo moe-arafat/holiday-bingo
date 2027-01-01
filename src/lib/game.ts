@@ -4,11 +4,12 @@ import { getDb, withReadRetry } from "./db";
 import { GameError } from "./errors";
 import { GOAL_COUNT, parseGoalText } from "./goals";
 import { ensureMigrated } from "./migrate";
-import { displayName, PLAYER_IDS, type PlayerId } from "./players";
+import { isCheerEmoji } from "./cheers";
+import { displayName, otherPlayer, PLAYER_IDS, type PlayerId } from "./players";
 import { scoreGoals, shufflePositions } from "./bingo";
 import { isSeasonOver, SEASON_ENDS_AT } from "./season";
 import { flagsFromStatus, type GoalStatus } from "./status";
-import type { CardView, GamePayload, Goal } from "./types";
+import type { CardView, Cheer, GamePayload, Goal } from "./types";
 
 type CardRow = { user_id: string; shuffled: boolean };
 type GoalRow = {
@@ -20,6 +21,12 @@ type GoalRow = {
   in_progress: boolean;
   done_at: Date | string | null;
 };
+type CheerRow = {
+  to_user: string;
+  position: number | string;
+  emoji: string;
+  created_at: Date | string;
+};
 type CountRow = { locked?: number | string | null; saved?: number | string | null; shuffled?: boolean | null };
 
 const ORDINALS = Array.from({ length: GOAL_COUNT }, (_, index) => index);
@@ -27,11 +34,17 @@ const ORDINALS = Array.from({ length: GOAL_COUNT }, (_, index) => index);
 export async function loadGame(me: PlayerId): Promise<GamePayload> {
   await ensureMigrated();
   const query = getDb();
-  const [cardRows, goalRows] = await withReadRetry(() =>
+  const [cardRows, goalRows, cheerRows] = await withReadRetry(() =>
     Promise.all([
       query<CardRow>("SELECT user_id, shuffled FROM cards"),
       query<GoalRow>(
         "SELECT user_id, ordinal, position, text, done, in_progress, done_at FROM goals ORDER BY ordinal",
+      ),
+      query<CheerRow>(
+        `SELECT c.to_user, g.position, c.emoji, c.created_at
+         FROM cheers c
+         JOIN goals g ON g.user_id = c.to_user AND g.ordinal = c.ordinal
+         WHERE g.position IS NOT NULL`,
       ),
     ]),
   );
@@ -42,7 +55,14 @@ export async function loadGame(me: PlayerId): Promise<GamePayload> {
     const goals = goalRows
       .filter((goal) => goal.user_id === userId)
       .map(toGoal);
-    cards[userId] = toCard(userId, Boolean(row?.shuffled), goals);
+    const cheers: Cheer[] = cheerRows
+      .filter((cheer) => cheer.to_user === userId)
+      .map((cheer) => ({
+        position: asInt(cheer.position),
+        emoji: cheer.emoji,
+        at: asIso(cheer.created_at) ?? new Date(0).toISOString(),
+      }));
+    cards[userId] = { ...toCard(userId, Boolean(row?.shuffled), goals), cheers };
   }
 
   return {
@@ -53,14 +73,21 @@ export async function loadGame(me: PlayerId): Promise<GamePayload> {
   };
 }
 
+/**
+ * `onNews` is called with the player who should hear about this action
+ * (a goal finished, a cheer left). The route uses it to send a push.
+ */
 export async function applyCardAction(
   userId: PlayerId,
   body: unknown,
+  onNews?: (to: PlayerId) => void,
 ): Promise<GamePayload> {
   if (!isRecord(body) || typeof body.action !== "string") {
     throw new GameError("Bad request.", 400);
   }
   switch (body.action) {
+    case "cheer":
+      return cheerGoal(userId, body.position, body.emoji, onNews);
     case "save":
       return saveDraft(userId, body.texts);
     case "shuffle":
@@ -68,7 +95,7 @@ export async function applyCardAction(
     case "edit":
       return editGoal(userId, body.position, body.text);
     case "toggle":
-      return toggleGoal(userId, body.position);
+      return toggleGoal(userId, body.position, onNews);
     case "set":
       return setGoalStatus(userId, body.position, body.status, body.doneAt);
     case "reset":
@@ -174,6 +201,7 @@ async function editGoal(
 async function toggleGoal(
   userId: PlayerId,
   positionValue: unknown,
+  onNews?: (to: PlayerId) => void,
 ): Promise<GamePayload> {
   assertSeasonOpen();
   const position = parsePosition(positionValue);
@@ -188,12 +216,54 @@ async function toggleGoal(
          ELSE NULL
        END
      WHERE user_id = $1 AND position = $2
-     RETURNING ordinal`,
+     RETURNING ordinal, done`,
     [userId, position],
   );
   if (rows.length === 0) {
     throw new GameError("That square is not on your shuffled card.", 409);
   }
+  if (rows[0]?.done === true) onNews?.(otherPlayer(userId));
+  return loadGame(userId);
+}
+
+/**
+ * Leave, change or clear a cheer on one of the other player's squares.
+ * An emoji of null clears it.
+ */
+async function cheerGoal(
+  userId: PlayerId,
+  positionValue: unknown,
+  emojiValue: unknown,
+  onNews?: (to: PlayerId) => void,
+): Promise<GamePayload> {
+  assertSeasonOpen();
+  const position = parsePosition(positionValue);
+  const friend = otherPlayer(userId);
+  const query = getDb();
+  if (emojiValue === null) {
+    await query(
+      `DELETE FROM cheers c USING goals g
+       WHERE c.from_user = $1 AND c.to_user = $2
+         AND g.user_id = c.to_user AND g.ordinal = c.ordinal AND g.position = $3`,
+      [userId, friend, position],
+    );
+    return loadGame(userId);
+  }
+  if (!isCheerEmoji(emojiValue)) throw new GameError("Bad request.", 400);
+  const rows = await query(
+    `INSERT INTO cheers (from_user, to_user, ordinal, emoji)
+     SELECT $1, $2, g.ordinal, $4
+     FROM goals g
+     WHERE g.user_id = $2 AND g.position = $3
+     ON CONFLICT (from_user, to_user, ordinal)
+     DO UPDATE SET emoji = EXCLUDED.emoji, created_at = NOW()
+     RETURNING ordinal`,
+    [userId, friend, position, emojiValue],
+  );
+  if (rows.length === 0) {
+    throw new GameError("That square is not on their card yet.", 409);
+  }
+  onNews?.(friend);
   return loadGame(userId);
 }
 
