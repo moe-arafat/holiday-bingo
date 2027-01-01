@@ -4,10 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   detectFlourish,
+  withCheer,
   withCycled,
   withEdited,
   withStatus,
 } from "@/lib/bingo";
+import { nextCheer } from "@/lib/cheers";
+import { sinceLastVisit, sinceLastVisitText } from "@/lib/news";
 import { otherPlayer } from "@/lib/players";
 import {
   nextStatus,
@@ -20,6 +23,7 @@ import type { Flourish, GamePayload } from "@/lib/types";
 import { BingoCard } from "./BingoCard";
 import { Countdown } from "./Countdown";
 import { Flourish as FlourishOverlay } from "./Flourish";
+import { NotifyButton } from "./NotifyButton";
 import { SiteHeader } from "./SiteHeader";
 
 type UndoOffer = {
@@ -48,6 +52,7 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
   const [shakingPosition, setShakingPosition] = useState<number | null>(null);
   const [warmingPosition, setWarmingPosition] = useState<number | null>(null);
   const [undo, setUndo] = useState<UndoOffer | null>(null);
+  const [news, setNews] = useState<string | null>(null);
   const undoId = useRef(0);
 
   const publish = useCallback((next: GamePayload) => {
@@ -65,6 +70,39 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
   }, []);
 
   const expire = useCallback(() => setClockOver(true), []);
+
+  useEffect(() => {
+    const key = `bingo-last-seen-${initial.me}`;
+    let since: string | null = null;
+    try {
+      since = window.localStorage.getItem(key);
+    } catch {
+      // Private mode: no memory of the last visit.
+    }
+    const found = sinceLastVisit(initial, since);
+    const friendName = initial.cards[otherPlayer(initial.me)].displayName;
+    const show = window.setTimeout(() => {
+      if (found) setNews(sinceLastVisitText(friendName, found));
+    }, 0);
+    const remember = () => {
+      try {
+        window.localStorage.setItem(key, new Date().toISOString());
+      } catch {
+        // Ignore.
+      }
+    };
+    const onHide = () => {
+      if (document.hidden) remember();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", remember);
+    return () => {
+      window.clearTimeout(show);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", remember);
+      remember();
+    };
+  }, [initial]);
 
   useEffect(() => {
     if (!undo) return;
@@ -160,6 +198,7 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
           >
             Log out
           </button>
+          <NotifyButton />
         </div>
       </SiteHeader>
 
@@ -179,6 +218,15 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
         <p className="alert" role="alert">
           {error}
         </p>
+      ) : null}
+
+      {news ? (
+        <div className="news-bar" role="status">
+          <p>{news}</p>
+          <button type="button" className="pixel-btn ghost" onClick={() => setNews(null)}>
+            Got it
+          </button>
+        </div>
       ) : null}
 
       {undo && !seasonOver ? (
@@ -303,6 +351,15 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
           onEdit={() => undefined}
           onToggle={() => undefined}
           onReset={async () => undefined}
+          onCheer={(position) => {
+            const friendCard = gameRef.current.cards[otherPlayer(gameRef.current.me)];
+            const current = friendCard.cheers?.find((item) => item.position === position)?.emoji;
+            const emoji = nextCheer(current);
+            void mutate(
+              { action: "cheer", position, emoji },
+              withCheer(gameRef.current, position, emoji),
+            );
+          }}
         />
       </div>
 

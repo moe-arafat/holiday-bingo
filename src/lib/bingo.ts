@@ -140,6 +140,24 @@ export function withStatus(
   };
 }
 
+/** The other player's card as it looks after I change my cheer on one square. */
+export function withCheer(
+  game: GamePayload,
+  position: number,
+  emoji: string | null,
+): GamePayload {
+  const friendId = otherPlayer(game.me);
+  const card = game.cards[friendId];
+  const rest = (card.cheers ?? []).filter((cheer) => cheer.position !== position);
+  const cheers = emoji
+    ? [...rest, { position, emoji, at: new Date().toISOString() }]
+    : rest;
+  return {
+    ...game,
+    cards: { ...game.cards, [friendId]: { ...card, cheers } },
+  };
+}
+
 export function withEdited(
   game: GamePayload,
   position: number,
