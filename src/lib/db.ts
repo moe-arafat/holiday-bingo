@@ -69,3 +69,39 @@ function errorCode(error: unknown): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * Errors worth one more try: the database was waking up, a connection dropped,
+ * or the HTTP request to Neon failed before Postgres answered.
+ */
+export function isTransientDbError(error: unknown): boolean {
+  const code = errorCode(error);
+  if (code) {
+    return (
+      code.startsWith("08") ||
+      code === "57P01" ||
+      code === "57P02" ||
+      code === "57P03" ||
+      code === "53300" ||
+      code === "40001" ||
+      code === "40P01"
+    );
+  }
+  // No SQLSTATE means Postgres never answered (fetch failure, timeout, reset).
+  return error instanceof Error;
+}
+
+/**
+ * Run a read, and run it once more after a short pause if the first try hit a
+ * transient database error. Only use this for reads and idempotent schema
+ * checks: a retried write could apply twice.
+ */
+export async function withReadRetry<T>(run: () => Promise<T>, pauseMs = 400): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isTransientDbError(error)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    return run();
+  }
+}

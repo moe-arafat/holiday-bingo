@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GameError } from "@/lib/errors";
+import { describeError, GameError } from "@/lib/errors";
 import { applyCardAction } from "@/lib/game";
 import { rejectCrossOrigin } from "@/lib/http";
 import { refreshSessionCookie } from "@/lib/session";
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     if (error instanceof GameError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    console.error("card action failed", error instanceof Error ? error.name : "unknown");
+    console.error("card action failed", describeError(error));
     return NextResponse.json(
       { error: "Could not reach the database." },
       { status: 500 },

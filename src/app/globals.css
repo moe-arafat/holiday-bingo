@@ -973,7 +973,45 @@ html[data-theme="christmas"] .xmas-tree {
   min-height: 120px;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 12px;
   text-align: center;
+}
+
+.loading-panel p {
+  margin: 0;
+}
+
+a.pixel-btn {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 8px 8px 8px 12px;
+  background: var(--panel, #1d2540);
+  box-shadow: inset 0 0 0 3px var(--btn-inset, #f2c14e);
+  font-family: var(--font-body), monospace;
+}
+
+.undo-bar p {
+  margin: 0;
+  min-width: 0;
+}
+
+.undo-goal {
+  display: inline-block;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font-weight: bold;
 }
 
 .window-glow {

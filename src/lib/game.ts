@@ -1,12 +1,13 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { getDb } from "./db";
+import { getDb, withReadRetry } from "./db";
 import { GameError } from "./errors";
 import { GOAL_COUNT, parseGoalText } from "./goals";
 import { ensureMigrated } from "./migrate";
 import { displayName, PLAYER_IDS, type PlayerId } from "./players";
 import { scoreGoals, shufflePositions } from "./bingo";
 import { isSeasonOver, SEASON_ENDS_AT } from "./season";
+import { flagsFromStatus, type GoalStatus } from "./status";
 import type { CardView, GamePayload, Goal } from "./types";
 
 type CardRow = { user_id: string; shuffled: boolean };
@@ -26,12 +27,14 @@ const ORDINALS = Array.from({ length: GOAL_COUNT }, (_, index) => index);
 export async function loadGame(me: PlayerId): Promise<GamePayload> {
   await ensureMigrated();
   const query = getDb();
-  const [cardRows, goalRows] = await Promise.all([
-    query<CardRow>("SELECT user_id, shuffled FROM cards"),
-    query<GoalRow>(
-      "SELECT user_id, ordinal, position, text, done, in_progress, done_at FROM goals ORDER BY ordinal",
-    ),
-  ]);
+  const [cardRows, goalRows] = await withReadRetry(() =>
+    Promise.all([
+      query<CardRow>("SELECT user_id, shuffled FROM cards"),
+      query<GoalRow>(
+        "SELECT user_id, ordinal, position, text, done, in_progress, done_at FROM goals ORDER BY ordinal",
+      ),
+    ]),
+  );
 
   const cards = {} as Record<PlayerId, CardView>;
   for (const userId of PLAYER_IDS) {
@@ -66,6 +69,8 @@ export async function applyCardAction(
       return editGoal(userId, body.position, body.text);
     case "toggle":
       return toggleGoal(userId, body.position);
+    case "set":
+      return setGoalStatus(userId, body.position, body.status, body.doneAt);
     case "reset":
       return resetCard(userId);
     default:
@@ -190,6 +195,61 @@ async function toggleGoal(
     throw new GameError("That square is not on your shuffled card.", 409);
   }
   return loadGame(userId);
+}
+
+/**
+ * Put one square back to an exact state. Undo uses this after a tap, so a
+ * square that was done gets its original finish time back.
+ */
+async function setGoalStatus(
+  userId: PlayerId,
+  positionValue: unknown,
+  statusValue: unknown,
+  doneAtValue: unknown,
+): Promise<GamePayload> {
+  assertSeasonOpen();
+  const position = parsePosition(positionValue);
+  const status = parseStatus(statusValue);
+  const doneAt = status === "done" ? parseDoneAt(doneAtValue) : null;
+  const flags = flagsFromStatus(status);
+  const query = getDb();
+  const rows = await query(
+    `UPDATE goals
+     SET
+       done = $3,
+       in_progress = $4,
+       done_at = CASE WHEN $3 THEN COALESCE($5::timestamptz, NOW()) ELSE NULL END
+     WHERE user_id = $1 AND position = $2
+     RETURNING ordinal`,
+    [userId, position, flags.done, flags.inProgress, doneAt],
+  );
+  if (rows.length === 0) {
+    throw new GameError("That square is not on your shuffled card.", 409);
+  }
+  return loadGame(userId);
+}
+
+function parseStatus(value: unknown): GoalStatus {
+  if (value === "unmarked" || value === "in_progress" || value === "done") {
+    return value;
+  }
+  throw new GameError("Bad request.", 400);
+}
+
+const EARLIEST_DONE_AT = Date.parse("2026-01-01T00:00:00.000Z");
+
+function parseDoneAt(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "string") throw new GameError("Bad request.", 400);
+  const time = Date.parse(value);
+  if (
+    Number.isNaN(time) ||
+    time < EARLIEST_DONE_AT ||
+    time > Date.now() + 60_000
+  ) {
+    throw new GameError("Bad request.", 400);
+  }
+  return new Date(time).toISOString();
 }
 
 async function resetCard(userId: PlayerId): Promise<GamePayload> {
