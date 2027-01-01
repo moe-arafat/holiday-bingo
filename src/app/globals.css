@@ -1247,6 +1247,7 @@ a.pixel-btn {
 .year-recap summary {
   cursor: pointer;
   font-family: var(--font-display), monospace;
+  font-size: 14px;
   min-height: 44px;
   display: flex;
   align-items: center;
