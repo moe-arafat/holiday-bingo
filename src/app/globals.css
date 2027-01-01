@@ -1307,6 +1307,7 @@ a.pixel-btn {
 .year-recap summary {
   cursor: pointer;
   font-family: var(--font-display), monospace;
+  font-size: 14px;
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -1363,10 +1364,10 @@ a.pixel-btn {
 
 .cheer-badge {
   position: absolute;
-  top: -8px;
-  right: -6px;
+  top: -10px;
+  left: -8px;
   z-index: 3;
-  font-size: 18px;
+  font-size: 22px;
   line-height: 1;
   filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.35));
   pointer-events: none;
