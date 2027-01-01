@@ -6,7 +6,7 @@ const sharp = require("sharp");
 
 const OUT = "public/cat";
 mkdirSync("/tmp/gait", { recursive: true });
-mkdirSync("/opt/cursor/artifacts", { recursive: true });
+
 
 const OUTLINE = [39, 40, 46, 255];
 
@@ -19,16 +19,29 @@ const WALK_LEGS = {
   HR: { x0: 36, x1: 49, y0: 37 },
 };
 
-const WALK = [
-  { FL: [0, 0], FR: [0, 0], HL: [0, 0], HR: [0, 0], bob: 0, tail: [0, 0] },
-  { FL: [0, -3], FR: [1, 0], HL: [1, 0], HR: [-1, -2], bob: 1, tail: [-1, 0] },
-  { FL: [2, -3], FR: [2, 0], HL: [1, 0], HR: [1, -3], bob: 1, tail: [0, -1] },
-  { FL: [4, -1], FR: [1, 0], HL: [0, 0], HR: [3, -1], bob: 0, tail: [1, 0] },
-  { FL: [5, 0], FR: [0, 0], HL: [0, 0], HR: [4, 1], bob: 0, tail: [1, 1] },
-  { FL: [3, 0], FR: [0, -3], HL: [-1, -3], HR: [2, 0], bob: 1, tail: [0, 0] },
-  { FL: [1, 0], FR: [-2, -3], HL: [-2, -2], HR: [1, 0], bob: 1, tail: [-1, 0] },
-  { FL: [0, 0], FR: [-1, -1], HL: [-1, -1], HR: [0, 0], bob: 0, tail: [0, 0] },
-];
+// A cat's walk is a lateral sequence: hind left, fore left, hind right,
+// fore right, each a quarter cycle apart. Each paw is planted for six frames
+// and slides back 1px per frame (the body moves forward over it), then lifts
+// and swings forward for two frames. PixelCat moves the body 2 screen px (1
+// sprite px at 2x) per frame, so planted paws stay put on the ground.
+// The cat faces left: dx < 0 is forward, dx > 0 is back. dy < 0 lifts.
+const STRIDE = [0, 1, 2, 3, 4, 5, 3, 1];
+const LIFT = [0, 0, 0, 0, 0, 0, -3, -2];
+// FL sits at the sprite's left edge, so it never reaches past dx 0; the other
+// legs are centred on their drawn position.
+const LEG_BASE = { FL: 0, FR: -2, HL: -2, HR: -2 };
+const LEG_PHASE = { HL: 0, FL: 2, HR: 4, FR: 6 };
+const WALK_TAIL = [[0, 0], [-1, 0], [0, -1], [1, 0], [1, 1], [0, 0], [-1, 0], [0, 0]];
+const WALK_BOBS = [0, 1, 1, 0, 0, 1, 1, 0];
+
+const WALK = Array.from({ length: 8 }, (_, frame) => {
+  const spec = { bob: WALK_BOBS[frame], tail: WALK_TAIL[frame] };
+  for (const leg of Object.keys(LEG_PHASE)) {
+    const k = (frame - LEG_PHASE[leg] + 8) % 8;
+    spec[leg] = [STRIDE[k] + LEG_BASE[leg], LIFT[k]];
+  }
+  return spec;
+});
 
 // Left forepaw only, kept as one bitmap. The right toes stay planted.
 const PLAY_PAW = (x, y) => x <= 26 && y >= 39;
@@ -491,7 +504,7 @@ async function main() {
       { frames: walkFrames },
       { frames: playFrames },
     ],
-    "/opt/cursor/artifacts/cat-gait-contact.png",
+    "/tmp/gait/cat-gait-contact.png",
     5,
   );
   await contact([{ frames: walkFrames }], "/tmp/gait/walk-contact.png", 5);
