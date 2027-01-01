@@ -29,6 +29,11 @@ export function ResetDialog({
         This clears every goal, every mark, and the shuffle. You can write a new
         card. There is no reshuffle.
       </p>
+      <p>
+        <a className="pixel-btn gold" href="/api/export" download>
+          Download a backup first
+        </a>
+      </p>
       <div className="actions">
         <button type="button" className="pixel-btn ghost" onClick={onCancel} disabled={pending}>
           Keep card

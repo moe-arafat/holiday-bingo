@@ -14,6 +14,7 @@ import { BingoCard } from "./BingoCard";
 import { Countdown } from "./Countdown";
 import { Flourish as FlourishOverlay } from "./Flourish";
 import { SiteHeader } from "./SiteHeader";
+import { YearRecap } from "./YearRecap";
 
 export function GameScreen({ initial }: { initial: GamePayload }) {
   const router = useRouter();
@@ -238,6 +239,8 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
           onReset={async () => undefined}
         />
       </div>
+
+      <YearRecap game={lockedGame} />
 
       {flourish ? (
         <FlourishOverlay flourish={flourish} onDismiss={() => setFlourish(null)} />
