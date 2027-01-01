@@ -37,7 +37,7 @@ type UndoOffer = {
   doneAt: string | null;
 };
 
-const UNDO_MS = 6000;
+const UNDO_MS = 10_000;
 
 export function GameScreen({ initial }: { initial: GamePayload }) {
   const router = useRouter();
