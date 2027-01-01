@@ -9,6 +9,12 @@ export type Goal = {
   doneAt: string | null;
 };
 
+export type Cheer = {
+  position: number;
+  emoji: string;
+  at: string;
+};
+
 export type CardView = {
   userId: PlayerId;
   displayName: string;
@@ -19,6 +25,8 @@ export type CardView = {
   markedCount: number;
   inProgressCount: number;
   lineCells: number[];
+  /** Cheers the other player left on this card's squares. */
+  cheers?: Cheer[];
 };
 
 export type GamePayload = {
