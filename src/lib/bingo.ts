@@ -1,6 +1,6 @@
 import { GOAL_COUNT } from "./goals";
 import { otherPlayer } from "./players";
-import { cycleFlags } from "./status";
+import { cycleFlags, flagsFromStatus, type GoalStatus } from "./status";
 import type { Flourish, GamePayload, Goal } from "./types";
 
 export type Line = {
@@ -111,6 +111,50 @@ export function withCycled(game: GamePayload, position: number): GamePayload {
       ...game.cards,
       [game.me]: { ...card, goals, ...scoreGoals(goals) },
     },
+  };
+}
+
+export function withStatus(
+  game: GamePayload,
+  position: number,
+  status: GoalStatus,
+  doneAt: string | null,
+): GamePayload {
+  const card = game.cards[game.me];
+  const flags = flagsFromStatus(status);
+  const goals = card.goals.map((goal) => {
+    if (goal.position !== position) return goal;
+    return {
+      ...goal,
+      done: flags.done,
+      inProgress: flags.inProgress,
+      doneAt: flags.done ? (doneAt ?? new Date().toISOString()) : null,
+    };
+  });
+  return {
+    ...game,
+    cards: {
+      ...game.cards,
+      [game.me]: { ...card, goals, ...scoreGoals(goals) },
+    },
+  };
+}
+
+/** The other player's card as it looks after I change my cheer on one square. */
+export function withCheer(
+  game: GamePayload,
+  position: number,
+  emoji: string | null,
+): GamePayload {
+  const friendId = otherPlayer(game.me);
+  const card = game.cards[friendId];
+  const rest = (card.cheers ?? []).filter((cheer) => cheer.position !== position);
+  const cheers = emoji
+    ? [...rest, { position, emoji, at: new Date().toISOString() }]
+    : rest;
+  return {
+    ...game,
+    cards: { ...game.cards, [friendId]: { ...card, cheers } },
   };
 }
 
