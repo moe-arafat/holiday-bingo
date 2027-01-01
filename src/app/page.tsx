@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { BoardFallback } from "@/components/BoardFallback";
 import { GameScreen } from "@/components/GameScreen";
 import { LoginScreen } from "@/components/LoginScreen";
+import { describeError } from "@/lib/errors";
 import { loadGame } from "@/lib/game";
 import { getSession } from "@/lib/session";
 import type { GamePayload } from "@/lib/types";
@@ -26,11 +27,14 @@ async function Home() {
     game = await loadGame(session.userId);
   } catch (error) {
     failed = true;
-    console.error("load game failed", error instanceof Error ? error.name : "unknown");
+    console.error("load game failed", describeError(error));
   }
   if (failed || !game) {
     return (
-      <BoardFallback message="The card table is out of reach. Check the database and try again." />
+      <BoardFallback
+        message="The card table is out of reach right now. Give it a moment and try again."
+        retry
+      />
     );
   }
   return <GameScreen initial={game} />;

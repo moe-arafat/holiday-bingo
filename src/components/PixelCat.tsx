@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import {
+  CAT_CUE_EVENT,
+  isCatCue,
+  isCatNightTime,
+  isCatTapTarget,
+  type CatCue,
+} from "@/lib/cat-cues";
 import { CatOutfit, syncCatOutfit, type CatPose } from "./CatOutfit";
 
 type Mode = CatPose;
@@ -18,6 +25,13 @@ const PLAY_BEATS = [340, 340, 130, 110, 130, 150, 130, 170];
 const PLAY_LOOP = PLAY_BEATS.reduce((sum, beat) => sum + beat, 0);
 const YARN_KICK = [0, 0, 2, 12, 26, 16, 28, 4];
 const YARN_SPIN = [0, 0, -8, 18, 36, 20, 42, 6];
+const CHASE_STEP_MS = 12;
+const HOP_MS = 1400;
+
+type Bubble = "heart" | "sparkle" | "alert";
+type Override = { mode: Mode; until: number; bubble: Bubble | null; hop: boolean; started: number };
+
+const BUBBLE_TEXT: Record<Bubble, string> = { heart: "♥", sparkle: "✦", alert: "!" };
 
 export function PixelCat() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -26,6 +40,7 @@ export function PixelCat() {
   const z1Ref = useRef<HTMLSpanElement>(null);
   const z2Ref = useRef<HTMLSpanElement>(null);
   const outfitRef = useRef<SVGSVGElement>(null);
+  const bubbleRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -34,7 +49,8 @@ export function PixelCat() {
     const z1 = z1Ref.current;
     const z2 = z2Ref.current;
     const outfit = outfitRef.current;
-    if (!root || !actor || !yarn || !z1 || !z2 || !outfit) return;
+    const bubble = bubbleRef.current;
+    if (!root || !actor || !yarn || !z1 || !z2 || !outfit || !bubble) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0;
@@ -47,6 +63,24 @@ export function PixelCat() {
     let stepCarry = 0;
     let tourIndex = 0;
     let walkPx = 0;
+    let override: Override | null = null;
+    let target: number | null = null;
+
+    const act = (
+      next: Mode,
+      ms: number,
+      extra: { bubble?: Bubble; hop?: boolean } = {},
+    ) => {
+      const now = performance.now();
+      override = {
+        mode: next,
+        until: now + ms,
+        bubble: extra.bubble ?? null,
+        hop: extra.hop ?? false,
+        started: now,
+      };
+      setMode(next, now);
+    };
 
     const sizeSheet = (pose: "walk" | "play", frame: { w: number; h: number; n: number }) => {
       const sheet = actor.querySelector<HTMLElement>(`[data-pose="${pose}"]`);
@@ -96,7 +130,14 @@ export function PixelCat() {
         if (Math.sin(elapsed / 1400) > 0.92) rot = 2;
       }
       const face = dir > 0 ? -1 : 1;
-      actor.style.transform = `translate3d(${Math.round(x)}px, 0, 0) scaleX(${face}) rotate(${rot}deg) scaleY(${scaleY})`;
+      let lift = 0;
+      if (!reduce && override?.hop) {
+        const hopElapsed = now - override.started;
+        if (hopElapsed < HOP_MS) {
+          lift = Math.abs(Math.sin((hopElapsed / HOP_MS) * Math.PI * 3)) * 14;
+        }
+      }
+      actor.style.transform = `translate3d(${Math.round(x)}px, ${-Math.round(lift)}px, 0) scaleX(${face}) rotate(${rot}deg) scaleY(${scaleY})`;
 
       const walkSheet = actor.querySelector<HTMLElement>('[data-pose="walk"]');
       const playSheet = actor.querySelector<HTMLElement>('[data-pose="play"]');
@@ -127,6 +168,17 @@ export function PixelCat() {
         el.style.left = `${Math.round(headX + dx)}px`;
         el.style.bottom = `${Math.round(spriteH + 8 + rise)}px`;
       };
+      const shown = !reduce && override && override.bubble ? override.bubble : null;
+      if (shown) {
+        const age = (now - (override?.started ?? now)) / 1000;
+        if (bubble.dataset.bubble !== shown) {
+          bubble.dataset.bubble = shown;
+          bubble.textContent = BUBBLE_TEXT[shown];
+        }
+        placeZed(bubble, 2, Math.min(18, age * 24) + lift, 1);
+      } else {
+        bubble.style.opacity = "0";
+      }
       if (pose === "sleep" && !reduce) {
         const rise = (elapsed % 2500) / 2500;
         placeZed(z1, 0, rise * 22, 1 - rise);
@@ -150,7 +202,23 @@ export function PixelCat() {
       const spriteW = box?.offsetWidth || 100;
       const max = Math.max(4, root.clientWidth - spriteW - 4);
       if (x > max) x = max;
-      if (mode === "walk") {
+      if (target !== null) {
+        if (target > max) target = max;
+        if (target < 4) target = 4;
+        if (mode !== "walk") setMode("walk", now);
+        dir = target >= x ? 1 : -1;
+        stepCarry += dt;
+        while (stepCarry >= CHASE_STEP_MS && target !== null) {
+          stepCarry -= CHASE_STEP_MS;
+          x += dir;
+          walkPx += 1;
+          if (Math.abs(target - x) < 1) {
+            x = target;
+            target = null;
+            act("sit", 1800);
+          }
+        }
+      } else if (mode === "walk") {
         stepCarry += dt;
         while (stepCarry >= WALK_STEP_MS) {
           stepCarry -= WALK_STEP_MS;
@@ -166,9 +234,17 @@ export function PixelCat() {
           dir = -1;
         }
       }
-      if (now - modeStarted > durationFor(mode)) {
+      const active = override as Override | null;
+      if (active) {
+        if (now >= active.until) {
+          override = null;
+          setMode(active.mode === "sleep" ? "sit" : "walk", now);
+        }
+      } else if (target === null && now - modeStarted > durationFor(mode, isCatNightTime())) {
         tourIndex += 1;
-        setMode(TOUR[tourIndex] ?? nextMode(mode), now);
+        const night = isCatNightTime();
+        const planned = TOUR[tourIndex] ?? nextMode(mode);
+        setMode(night && planned !== "sleep" && Math.random() < 0.6 ? "sleep" : planned, now);
       }
       draw(now);
       raf = requestAnimationFrame(tick);
@@ -186,6 +262,37 @@ export function PixelCat() {
       raf = requestAnimationFrame(tick);
     };
 
+    const onCue = (event: Event) => {
+      if (motion.matches) return;
+      const cue: unknown = (event as CustomEvent<CatCue>).detail;
+      if (!isCatCue(cue)) return;
+      target = null;
+      if (cue === "bingo") act("sit", 2600, { bubble: "sparkle", hop: true });
+      else act("sit", 2200, { bubble: "alert" });
+    };
+
+    const onPointer = (event: PointerEvent) => {
+      if (motion.matches || !event.isPrimary) return;
+      const area = root.getBoundingClientRect();
+      if (event.clientY < area.top || event.clientY > area.bottom) return;
+      if (!isCatTapTarget(event.target)) return;
+      const body = actor.getBoundingClientRect();
+      const pad = 12;
+      const onCat =
+        event.clientX >= body.left - pad &&
+        event.clientX <= body.right + pad &&
+        event.clientY >= body.top - pad;
+      if (onCat) {
+        target = null;
+        act("sit", 2400, { bubble: "heart" });
+        return;
+      }
+      const box = poseBox("walk");
+      const spriteW = box?.offsetWidth || 100;
+      override = null;
+      target = event.clientX - area.left - spriteW / 2;
+    };
+
     const onVisibility = () => {
       root.classList.toggle("is-paused", document.hidden);
       if (!document.hidden) start();
@@ -196,12 +303,16 @@ export function PixelCat() {
     applySizes();
     start();
     window.addEventListener("resize", start);
+    window.addEventListener(CAT_CUE_EVENT, onCue);
+    document.addEventListener("pointerdown", onPointer);
     document.addEventListener("visibilitychange", onVisibility);
     motion.addEventListener("change", start);
     return () => {
       stopped = true;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", start);
+      window.removeEventListener(CAT_CUE_EVENT, onCue);
+      document.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("visibilitychange", onVisibility);
       motion.removeEventListener("change", start);
     };
@@ -211,6 +322,7 @@ export function PixelCat() {
     <div ref={rootRef} className="pixel-cat" data-cat-state="walk" aria-hidden="true">
       <span ref={z1Ref} className="pixel-cat-z" />
       <span ref={z2Ref} className="pixel-cat-z pixel-cat-z-small" />
+      <span ref={bubbleRef} className="pixel-cat-bubble" />
       <div ref={actorRef} className="pixel-cat-actor">
         <div className="pixel-cat-sheet pose-walk" data-pose="walk">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -243,10 +355,10 @@ function frameAt(elapsed: number, beats: number[]): number {
   return 0;
 }
 
-function durationFor(mode: Mode): number {
+function durationFor(mode: Mode, night = false): number {
   if (mode === "walk") return 3200;
   if (mode === "play") return 3000;
-  if (mode === "sleep") return 3800;
+  if (mode === "sleep") return night ? 12000 : 3800;
   return 2400;
 }
 

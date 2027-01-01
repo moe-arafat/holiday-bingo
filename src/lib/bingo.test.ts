@@ -8,6 +8,8 @@ import {
   LINES,
   scoreGoals,
   shufflePositions,
+  withCycled,
+  withStatus,
 } from "./bingo";
 import { parseGoalText } from "./goals";
 import type { GamePayload } from "./types";
@@ -142,6 +144,34 @@ describe("flourish", () => {
     assert.equal(detectFlourish(blackout, blackout), null);
   });
 });
+
+describe("undo", () => {
+  it("puts a done square back with its original finish time", () => {
+    const doneAt = "2027-03-04T05:06:07.000Z";
+    const start = gameWithGoal({ done: true, inProgress: false, doneAt });
+    const tapped = withCycled(start, 0);
+    assert.equal(tapped.cards.moe.goals[0]?.done, false);
+    assert.equal(tapped.cards.moe.goals[0]?.doneAt, null);
+
+    const undone = withStatus(tapped, 0, "done", doneAt);
+    assert.equal(undone.cards.moe.goals[0]?.done, true);
+    assert.equal(undone.cards.moe.goals[0]?.doneAt, doneAt);
+    assert.equal(undone.cards.moe.markedCount, 1);
+  });
+
+  it("clears the finish time when a square goes back to in progress", () => {
+    const start = gameWithGoal({ done: true, inProgress: false, doneAt: "2027-03-04T05:06:07.000Z" });
+    const back = withStatus(start, 0, "in_progress", null);
+    assert.equal(back.cards.moe.goals[0]?.inProgress, true);
+    assert.equal(back.cards.moe.goals[0]?.doneAt, null);
+  });
+});
+
+function gameWithGoal(flags: { done: boolean; inProgress: boolean; doneAt: string | null }): GamePayload {
+  const base = fakeGame(0, false);
+  const goals = [{ ordinal: 0, position: 0, text: "run a 5k", ...flags }];
+  return { ...base, cards: { ...base.cards, moe: { ...base.cards.moe, goals } } };
+}
 
 function fakeGame(bingoCount: number, blackout: boolean): GamePayload {
   const card = {

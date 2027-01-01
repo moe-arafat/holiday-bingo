@@ -29,6 +29,7 @@ export function BingoCard({
   onEdit,
   onToggle,
   onReset,
+  onCheer,
 }: {
   card: CardView;
   mine: boolean;
@@ -42,6 +43,7 @@ export function BingoCard({
   onEdit: (position: number, text: string) => void;
   onToggle: (position: number) => void;
   onReset: () => Promise<boolean | void>;
+  onCheer?: (position: number) => void;
 }) {
   const serverTexts = textsFrom(card);
   const serverEmpty = serverTexts.every((text) => text.length === 0);
@@ -165,6 +167,9 @@ export function BingoCard({
               Tap a square to cycle not started, in progress, then done.
             </p>
           ) : null}
+          {!mine && !seasonOver && onCheer ? (
+            <p className="hint">Tap a square to cheer it on.</p>
+          ) : null}
           <div className="grid">
             {placed.map((goal, position) => (
               <GoalSquare
@@ -182,6 +187,10 @@ export function BingoCard({
                 warming={warmingPosition === position}
                 onToggle={() => onToggle(position)}
                 onEdit={(text) => onEdit(position, text)}
+                cheer={card.cheers?.find((item) => item.position === position)?.emoji ?? null}
+                onCheer={
+                  !mine && !seasonOver && goal && onCheer ? () => onCheer(position) : undefined
+                }
               />
             ))}
           </div>
