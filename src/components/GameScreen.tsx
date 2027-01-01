@@ -7,6 +7,7 @@ import {
   withCycled,
   withEdited,
 } from "@/lib/bingo";
+import { cueCat } from "@/lib/cat-cues";
 import { otherPlayer } from "@/lib/players";
 import { nextStatus, progressCountLabel, statusFromFlags } from "@/lib/status";
 import type { Flourish, GamePayload } from "@/lib/types";
@@ -31,9 +32,16 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
   const [warmingPosition, setWarmingPosition] = useState<number | null>(null);
 
   const publish = useCallback((next: GamePayload) => {
-    const nextFlourish = detectFlourish(gameRef.current, next);
+    const previous = gameRef.current;
+    const nextFlourish = detectFlourish(previous, next);
     gameRef.current = next;
     setGame(next);
+    const friendId = otherPlayer(next.me);
+    if (nextFlourish) {
+      cueCat("bingo");
+    } else if (next.cards[friendId].markedCount > previous.cards[friendId].markedCount) {
+      cueCat("friend-done");
+    }
     if (!nextFlourish) return;
     setFlourish((current) => {
       if (!current) return nextFlourish;
