@@ -1274,10 +1274,10 @@ html[data-theme="valentines"] .theme-picker-kicker {
 
 .cheer-badge {
   position: absolute;
-  top: -8px;
-  right: -6px;
+  top: -10px;
+  left: -8px;
   z-index: 3;
-  font-size: 18px;
+  font-size: 22px;
   line-height: 1;
   filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.35));
   pointer-events: none;
