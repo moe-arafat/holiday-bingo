@@ -6,14 +6,32 @@ import {
   detectFlourish,
   withCycled,
   withEdited,
+  withStatus,
 } from "@/lib/bingo";
 import { otherPlayer } from "@/lib/players";
-import { nextStatus, progressCountLabel, statusFromFlags } from "@/lib/status";
+import {
+  nextStatus,
+  progressCountLabel,
+  statusFromFlags,
+  statusLabel,
+  type GoalStatus,
+} from "@/lib/status";
 import type { Flourish, GamePayload } from "@/lib/types";
 import { BingoCard } from "./BingoCard";
 import { Countdown } from "./Countdown";
 import { Flourish as FlourishOverlay } from "./Flourish";
 import { SiteHeader } from "./SiteHeader";
+
+type UndoOffer = {
+  id: number;
+  position: number;
+  text: string;
+  from: GoalStatus;
+  to: GoalStatus;
+  doneAt: string | null;
+};
+
+const UNDO_MS = 6000;
 
 export function GameScreen({ initial }: { initial: GamePayload }) {
   const router = useRouter();
@@ -29,6 +47,8 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
   const [fadingPosition, setFadingPosition] = useState<number | null>(null);
   const [shakingPosition, setShakingPosition] = useState<number | null>(null);
   const [warmingPosition, setWarmingPosition] = useState<number | null>(null);
+  const [undo, setUndo] = useState<UndoOffer | null>(null);
+  const undoId = useRef(0);
 
   const publish = useCallback((next: GamePayload) => {
     const nextFlourish = detectFlourish(gameRef.current, next);
@@ -45,6 +65,14 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
   }, []);
 
   const expire = useCallback(() => setClockOver(true), []);
+
+  useEffect(() => {
+    if (!undo) return;
+    const id = window.setTimeout(() => {
+      setUndo((current) => (current?.id === undo.id ? null : current));
+    }, UNDO_MS);
+    return () => window.clearTimeout(id);
+  }, [undo]);
 
   useEffect(() => {
     if (!flourish) return;
@@ -153,6 +181,34 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
         </p>
       ) : null}
 
+      {undo && !seasonOver ? (
+        <div className="undo-bar" role="status">
+          <p>
+            <span className="undo-goal">{undo.text}</span> is now{" "}
+            {statusLabel(undo.to).toLowerCase()}.
+          </p>
+          <button
+            type="button"
+            className="pixel-btn gold"
+            onClick={() => {
+              const offer = undo;
+              setUndo(null);
+              void mutate(
+                {
+                  action: "set",
+                  position: offer.position,
+                  status: offer.from,
+                  doneAt: offer.doneAt,
+                },
+                withStatus(gameRef.current, offer.position, offer.from, offer.doneAt),
+              );
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      ) : null}
+
       <div className="tabs" role="tablist" aria-label="Cards">
         <button
           type="button"
@@ -200,6 +256,17 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
               goal?.inProgress ?? false,
             );
             const upcoming = nextStatus(current);
+            if (goal) {
+              undoId.current += 1;
+              setUndo({
+                id: undoId.current,
+                position,
+                text: goal.text,
+                from: current,
+                to: upcoming,
+                doneAt: goal.doneAt,
+              });
+            }
             if (upcoming === "in_progress") {
               setWarmingPosition(position);
               window.setTimeout(() => {
