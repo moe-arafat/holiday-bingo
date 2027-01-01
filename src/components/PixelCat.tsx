@@ -7,9 +7,13 @@ type Mode = CatPose;
 
 const TOUR: Mode[] = ["walk", "play", "sleep", "sit"];
 const STILLS: Mode[] = ["sleep", "sit"];
-const WALK_FRAME = { w: 55, h: 48, n: 8 };
+const WALK_FRAME = { w: 54, h: 48, n: 8 };
 const PLAY_FRAME = { w: 48, h: 48, n: 8 };
-const WALK_FRAME_MS = 110;
+// One walk frame per 2 screen px (1 sprite px at 2x) of travel. The sheet
+// slides each planted paw back 1 sprite px per frame, so tying the frame to
+// distance keeps the paws still on the ground instead of skating.
+const WALK_PX_PER_FRAME = 2;
+const WALK_STEP_MS = 48;
 const PLAY_BEATS = [340, 340, 130, 110, 130, 150, 130, 170];
 const PLAY_LOOP = PLAY_BEATS.reduce((sum, beat) => sum + beat, 0);
 const YARN_KICK = [0, 0, 2, 12, 26, 16, 28, 4];
@@ -42,7 +46,7 @@ export function PixelCat() {
     let dir: 1 | -1 = 1;
     let stepCarry = 0;
     let tourIndex = 0;
-    let walkMs = 0;
+    let walkPx = 0;
 
     const sizeSheet = (pose: "walk" | "play", frame: { w: number; h: number; n: number }) => {
       const sheet = actor.querySelector<HTMLElement>(`[data-pose="${pose}"]`);
@@ -96,7 +100,7 @@ export function PixelCat() {
 
       const walkSheet = actor.querySelector<HTMLElement>('[data-pose="walk"]');
       const playSheet = actor.querySelector<HTMLElement>('[data-pose="play"]');
-      const walkFrame = reduce ? 0 : Math.floor(walkMs / WALK_FRAME_MS) % WALK_FRAME.n;
+      const walkFrame = reduce ? 0 : Math.floor(walkPx / WALK_PX_PER_FRAME) % WALK_FRAME.n;
       const walkImg = walkSheet?.querySelector("img");
       if (walkImg) walkImg.style.transform = `translateX(${-walkFrame * WALK_FRAME.w * 2}px)`;
       const playFrame = !reduce && pose === "play" ? frameAt(elapsed, PLAY_BEATS) : 0;
@@ -147,11 +151,11 @@ export function PixelCat() {
       const max = Math.max(4, root.clientWidth - spriteW - 4);
       if (x > max) x = max;
       if (mode === "walk") {
-        walkMs += dt;
         stepCarry += dt;
-        while (stepCarry >= 28) {
-          stepCarry -= 28;
+        while (stepCarry >= WALK_STEP_MS) {
+          stepCarry -= WALK_STEP_MS;
           x += dir;
+          walkPx += 1;
         }
         if (x < 4) {
           x = 4;
