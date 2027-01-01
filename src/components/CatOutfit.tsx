@@ -10,16 +10,16 @@ type Anchor = {
   hatY: number;
   neckX: number;
   neckY: number;
-  bodyX: number;
-  bodyY: number;
-  bodyW: number;
-  bodyH: number;
+  /** Vertical bob of the whole sprite on this frame, for the body garments. */
+  dy: number;
   eyeX: number;
   eyeY: number;
   eyeSpan: number;
 };
 
 const HAT_PAD = 12;
+// The whole walk sprite, head and back, rises 1px on these frames.
+const WALK_BOB = [0, -1, -1, 0, 0, -1, -1, 0] as const;
 const PLAY_SHIFT = [0, 0, 0, -1, -1, 0, -1, 0] as const;
 const PLAY_HAT_Y = [7, 7, 7, 7, 7, 6, 7, 7] as const;
 
@@ -48,7 +48,7 @@ export function syncCatOutfit(
   svg.setAttribute("width", String(anchor.w * 2));
   svg.setAttribute("height", String((anchor.h + HAT_PAD) * 2));
   svg.style.marginTop = `${-HAT_PAD * 2}px`;
-  svg.innerHTML = outfitMarkup(theme, anchor, pose);
+  svg.innerHTML = outfitMarkup(theme, anchor, pose, frame);
 }
 
 function readTheme(): ThemeId {
@@ -58,19 +58,17 @@ function readTheme(): ThemeId {
 
 function anchorFor(pose: CatPose, frame: number): Anchor {
   if (pose === "walk") {
+    const bob = WALK_BOB[frame] ?? 0;
     return {
       w: 55,
       h: 48,
       hatX: 5,
-      hatY: 7,
-      neckX: 10,
-      neckY: 21,
-      bodyX: 15,
-      bodyY: 23,
-      bodyW: 26,
-      bodyH: 12,
+      hatY: 7 + bob,
+      neckX: 8,
+      neckY: 25 + bob,
+      dy: bob,
       eyeX: 12,
-      eyeY: 17,
+      eyeY: 17 + bob,
       eyeSpan: 10,
     };
   }
@@ -81,12 +79,9 @@ function anchorFor(pose: CatPose, frame: number): Anchor {
       h: 48,
       hatX: 4 + shift,
       hatY: PLAY_HAT_Y[frame] ?? 7,
-      neckX: 8 + shift,
-      neckY: 21,
-      bodyX: 8 + shift,
-      bodyY: 23,
-      bodyW: 28,
-      bodyH: 11,
+      neckX: 9 + shift,
+      neckY: 26,
+      dy: 0,
       eyeX: 7 + shift,
       eyeY: 18,
       eyeSpan: 15,
@@ -99,11 +94,8 @@ function anchorFor(pose: CatPose, frame: number): Anchor {
       hatX: 4,
       hatY: 5,
       neckX: 8,
-      neckY: 21,
-      bodyX: 6,
-      bodyY: 24,
-      bodyW: 22,
-      bodyH: 16,
+      neckY: 22,
+      dy: 0,
       eyeX: 7,
       eyeY: 13,
       eyeSpan: 18,
@@ -115,19 +107,16 @@ function anchorFor(pose: CatPose, frame: number): Anchor {
     h: 34,
     hatX: 0,
     hatY: 5,
-    neckX: 4,
-    neckY: 20,
-    bodyX: 16,
-    bodyY: 10,
-    bodyW: 24,
-    bodyH: 16,
+    neckX: 7,
+    neckY: 24,
+    dy: 0,
     eyeX: 5,
     eyeY: 18,
     eyeSpan: 12,
   };
 }
 
-function outfitMarkup(theme: ThemeId, anchor: Anchor, pose: CatPose): string {
+function outfitMarkup(theme: ThemeId, anchor: Anchor, pose: CatPose, frame: number): string {
   switch (theme) {
     case "christmas":
       return santaHat(anchor) + scarf(anchor, pose, "#d7263d", "#8e1224", "#f2c14e", "#f7fbff");
@@ -140,15 +129,15 @@ function outfitMarkup(theme: ThemeId, anchor: Anchor, pose: CatPose): string {
     case "fall":
       return (
         beret(anchor) +
-        sweater(anchor, pose) +
+        sweater(anchor, pose, frame) +
         scarf(anchor, pose, "#d7263d", "#8e1224", "#f2c14e", "#f7d0a0")
       );
     case "halloween":
-      return witchHat(anchor) + cape(anchor, pose);
+      return cape(anchor, pose, frame) + witchHat(anchor);
     case "valentines":
       return heartBow(anchor) + neckerchief(anchor, pose);
     case "new-year":
-      return partyHat(anchor) + bowtie(anchor, pose);
+      return partyHat(anchor) + bowtie(anchor);
   }
 }
 
@@ -281,132 +270,201 @@ function witchHat(a: Anchor): string {
   ].join("");
 }
 
-function row(x: number, y: number, w: number, fill: string, edge: string): string {
-  if (w <= 2) return rect(x, y, Math.max(1, w), 1, edge);
-  return rect(x, y, w, 1, edge) + rect(x + 1, y, w - 2, 1, fill);
+type Spans = ReadonlyArray<readonly [number, number, number]>;
+type GarmentSpans = Record<"walk" | "sit" | "sleep", Spans>;
+
+function spansFor(table: GarmentSpans, play: ReadonlyArray<Spans>, pose: CatPose, frame: number): Spans {
+  return pose === "play" ? (play[frame] ?? play[0] ?? []) : table[pose];
 }
 
-function garment(
-  spans: ReadonlyArray<readonly [number, number, number]>,
-  fill: string,
-  edge: string,
-  shade: string,
-  shift = 0,
-): string {
+// Outline rows top and bottom, a shaded row just inside them, and the ends of every row edged.
+function garment(spans: Spans, dy: number, tone: (index: number) => string, edge: string, shade: string): string {
+  const last = spans.length - 1;
   return spans
     .map(([y, x, w], index) => {
-      const tone = index === 0 || index >= spans.length - 2 ? shade : fill;
-      return row(x + shift, y, w, tone, edge);
+      if (index === 0 || index === last) return rect(x, y + dy, w, 1, edge);
+      const fill = index === 1 || index === last - 1 ? shade : tone(index);
+      if (w <= 2) return rect(x, y + dy, w, 1, edge);
+      return rect(x, y + dy, 1, 1, edge) + rect(x + 1, y + dy, w - 2, 1, fill) + rect(x + w - 1, y + dy, 1, 1, edge);
     })
     .join("");
 }
 
-const SWEATER_SPANS: Record<CatPose, ReadonlyArray<readonly [number, number, number]>> = {
-  walk: [
-    [23, 11, 20], [24, 10, 28], [25, 10, 32], [26, 11, 33], [27, 12, 32],
-    [28, 8, 36], [29, 8, 36], [30, 8, 36], [31, 9, 35], [32, 9, 35],
-    [33, 12, 32], [34, 13, 30], [35, 15, 26], [36, 18, 20], [37, 21, 14],
-  ],
-  sit: [
-    [23, 8, 16], [24, 8, 16], [25, 7, 18], [26, 7, 19], [27, 6, 21],
-    [28, 6, 21], [29, 6, 22], [30, 6, 23], [31, 6, 23], [32, 6, 24],
-    [33, 6, 24], [34, 6, 25], [35, 5, 27], [36, 5, 27], [37, 5, 26],
-    [38, 6, 24], [39, 8, 20], [40, 10, 16],
-  ],
-  play: [
-    [23, 13, 18], [24, 12, 22], [25, 11, 25], [26, 12, 25], [27, 13, 24],
-    [28, 14, 24], [29, 16, 23], [30, 17, 22], [31, 18, 21], [32, 18, 21],
-    [33, 19, 20], [34, 20, 18], [35, 21, 16],
-  ],
-  sleep: [
-    [10, 22, 16], [11, 20, 20], [12, 18, 23], [13, 17, 25], [14, 16, 27],
-    [15, 16, 27], [16, 16, 27], [17, 16, 27], [18, 16, 27], [19, 16, 27],
-    [20, 17, 26], [21, 18, 24], [22, 19, 22], [23, 20, 20], [24, 22, 16],
-    [25, 24, 12],
-  ],
-};
+function sweater(a: Anchor, pose: CatPose, frame: number): string {
+  const knit = "#b5522a";
+  const rib = "#c96a34";
+  const shade = "#7a3018";
+  const edge = "#4a1c10";
+  const spans = spansFor(SWEATER_SPANS, SWEATER_SPANS_PLAY, pose, frame);
+  return garment(spans, a.dy, (index) => (index % 4 === 3 ? rib : knit), edge, shade);
+}
 
-const CAPE_SPANS: Record<CatPose, ReadonlyArray<readonly [number, number, number]>> = {
-  walk: [
-    [22, 13, 20], [23, 15, 24], [24, 17, 26], [25, 19, 25], [26, 20, 25],
-    [27, 21, 24], [28, 22, 23], [29, 23, 22], [30, 24, 21], [31, 25, 20],
-    [32, 26, 19], [33, 27, 18], [34, 28, 16], [35, 29, 15], [36, 31, 13],
-    [37, 34, 10],
-  ],
-  sit: [
-    [22, 6, 20], [23, 5, 22], [24, 4, 24], [25, 4, 24], [26, 4, 25],
-    [27, 4, 25], [28, 5, 24], [29, 5, 24], [30, 5, 25], [31, 5, 25],
-    [32, 5, 26], [33, 5, 26], [34, 6, 24], [35, 6, 24], [36, 7, 22],
-    [37, 8, 20], [38, 10, 16],
-  ],
-  play: [
-    [22, 14, 20], [23, 16, 24], [24, 18, 24], [25, 19, 24], [26, 20, 23],
-    [27, 21, 22], [28, 22, 21], [29, 23, 20], [30, 24, 19], [31, 25, 17],
-    [32, 27, 15], [33, 29, 12], [34, 31, 9],
-  ],
-  sleep: [
-    [10, 18, 20], [11, 17, 24], [12, 16, 26], [13, 16, 27], [14, 16, 27],
-    [15, 17, 26], [16, 18, 25], [17, 19, 23], [18, 21, 20], [19, 23, 17],
-    [20, 25, 14], [21, 27, 11],
-  ],
-};
-
-function cape(a: Anchor, pose: CatPose): string {
+function cape(a: Anchor, pose: CatPose, frame: number): string {
   const edge = "#1b1420";
   const cloth = "#5a2d82";
-  const shade = "#3a2458";
   const light = "#7a4aa8";
+  const shade = "#3a2458";
   const clasp = "#e07a2f";
-  const shift = pose === "play" ? a.bodyX - 8 : 0;
-  const collar =
-    pose === "sleep"
-      ? [
-          rect(a.neckX, a.neckY, 11, 3, edge),
-          rect(a.neckX + 1, a.neckY + 1, 9, 2, cloth),
-          rect(a.neckX + 4, a.neckY + 1, 3, 2, clasp),
-          rect(12, 18, 8, 3, cloth),
-        ]
-      : [
-          rect(a.neckX - 1, a.neckY, pose === "sit" ? 16 : 14, 3, edge),
-          rect(a.neckX, a.neckY + 1, pose === "sit" ? 14 : 12, 2, cloth),
-          rect(a.neckX + 5, a.neckY + 1, 3, 2, clasp),
-          rect(a.neckX + 8, a.neckY + 2, 7, 3, cloth),
-        ];
-  const highlight =
-    pose === "sleep"
-      ? rect(20, 14, 10, 2, light)
-      : pose === "sit"
-        ? rect(12, 28, 10, 2, light)
-        : rect(24 + shift, 27, 10, 2, light);
-  return [...collar, garment(CAPE_SPANS[pose], cloth, edge, shade, shift), highlight].join("");
+  const spans = spansFor(CAPE_SPANS, CAPE_SPANS_PLAY, pose, frame);
+  const x = a.neckX;
+  const y = a.neckY;
+  return [
+    garment(spans, a.dy, (index) => (index === 2 ? light : cloth), edge, shade),
+    rect(x, y, 14, 3, edge),
+    rect(x + 1, y + 1, 12, 1, cloth),
+    rect(x + 5, y, 3, 3, clasp),
+    rect(x + 6, y + 1, 1, 1, "#f2c14e"),
+  ].join("");
 }
 
-function sweater(a: Anchor, pose: CatPose): string {
-  const knit = "#b5522a";
-  const shade = "#7a3018";
-  const light = "#e8a04a";
-  const edge = "#4a1c10";
-  const shift = pose === "play" ? a.bodyX - 8 : 0;
-  const collar =
-    pose === "sleep"
-      ? [
-          rect(a.neckX, a.neckY, 11, 3, edge),
-          rect(a.neckX + 1, a.neckY + 1, 9, 2, knit),
-          rect(11, 18, 8, 3, knit),
-        ]
-      : [
-          rect(a.neckX, a.neckY, pose === "sit" ? 14 : 13, 3, edge),
-          rect(a.neckX + 1, a.neckY + 1, pose === "sit" ? 12 : 11, 2, knit),
-          rect(a.neckX + 2, a.neckY + 2, 12, 3, knit),
-        ];
-  const highlight =
-    pose === "sleep"
-      ? rect(20, 14, 10, 2, light)
-      : pose === "sit"
-        ? rect(11, 26, 10, 2, light)
-        : rect(16 + shift, 25, 10, 2, light);
-  return [...collar, garment(SWEATER_SPANS[pose], knit, edge, shade, shift), highlight].join("");
-}
+// Generated from the sprite silhouettes: each span is [y, x, width] inside her outline.
+const SWEATER_SPANS: GarmentSpans = {
+  walk: [
+    [20, 26, 16], [21, 25, 17], [22, 24, 18], [23, 23, 19], [24, 22, 20], [25, 21, 21],
+    [26, 20, 22], [27, 10, 32], [28, 11, 31], [29, 11, 31], [30, 12, 30], [31, 12, 30],
+    [32, 13, 29], [33, 13, 29], [34, 12, 30],
+  ],
+  sit: [
+    [23, 7, 18], [24, 7, 18], [25, 6, 20], [26, 6, 21], [27, 5, 23], [28, 5, 23], [29, 5, 24],
+    [30, 5, 24], [31, 5, 24], [32, 5, 24], [33, 5, 24], [34, 5, 24], [35, 4, 25], [36, 4, 19],
+    [37, 4, 19], [38, 4, 19], [39, 4, 19], [40, 4, 19],
+  ],
+  sleep: [
+    [2, 27, 4], [3, 27, 9], [4, 27, 10], [5, 26, 12], [6, 26, 14], [7, 26, 15], [8, 26, 16],
+    [9, 25, 17], [10, 26, 16], [11, 26, 17], [12, 26, 18], [13, 26, 18], [14, 27, 18],
+    [15, 27, 18], [16, 27, 18], [17, 27, 18], [18, 28, 17], [19, 28, 17], [20, 29, 17],
+    [21, 29, 17], [22, 30, 16], [23, 30, 16], [24, 31, 15], [25, 31, 14],
+  ],
+};
+
+const SWEATER_SPANS_PLAY: ReadonlyArray<Spans> = [
+  // frame 0
+  [
+    [16, 24, 7], [17, 24, 7], [18, 24, 8], [19, 24, 8], [20, 24, 7], [21, 24, 10],
+    [22, 24, 11], [23, 24, 12], [24, 24, 13], [25, 24, 14], [26, 24, 15], [27, 23, 16],
+    [28, 22, 18], [29, 21, 19], [30, 19, 21], [31, 19, 21], [32, 18, 22], [33, 19, 21],
+    [34, 21, 19], [35, 21, 19], [36, 17, 23], [37, 23, 17],
+  ],
+  // frame 1
+  [
+    [16, 24, 7], [17, 24, 7], [18, 24, 8], [19, 24, 8], [20, 24, 7], [21, 24, 10],
+    [22, 24, 11], [23, 24, 12], [24, 24, 13], [25, 24, 14], [26, 24, 15], [27, 23, 16],
+    [28, 22, 18], [29, 21, 19], [30, 19, 21], [31, 19, 21], [32, 18, 22], [33, 19, 21],
+    [34, 21, 19], [35, 21, 19], [36, 17, 23], [37, 23, 17],
+  ],
+  // frame 2
+  [
+    [16, 24, 7], [17, 24, 7], [18, 24, 8], [19, 24, 8], [20, 24, 7], [21, 24, 10],
+    [22, 24, 11], [23, 24, 12], [24, 24, 13], [25, 24, 14], [26, 24, 15], [27, 22, 17],
+    [28, 22, 18], [29, 21, 19], [30, 19, 21], [31, 19, 21], [32, 18, 22], [33, 19, 21],
+    [34, 21, 19], [35, 17, 23], [36, 17, 23], [37, 23, 17],
+  ],
+  // frame 3
+  [
+    [16, 23, 7], [17, 23, 7], [18, 23, 8], [19, 23, 8], [20, 23, 7], [21, 23, 10],
+    [22, 23, 11], [23, 23, 12], [24, 23, 13], [25, 23, 14], [26, 23, 15], [27, 21, 17],
+    [28, 21, 18], [29, 20, 19], [30, 18, 21], [31, 18, 21], [32, 17, 22], [33, 18, 21],
+    [34, 20, 19], [35, 16, 23], [36, 16, 23], [37, 22, 17],
+  ],
+  // frame 4
+  [
+    [16, 23, 7], [17, 23, 7], [18, 23, 8], [19, 23, 8], [20, 23, 7], [21, 23, 10],
+    [22, 23, 11], [23, 23, 12], [24, 23, 13], [25, 23, 14], [26, 23, 15], [27, 21, 17],
+    [28, 21, 18], [29, 20, 19], [30, 18, 21], [31, 18, 21], [32, 17, 22], [33, 18, 21],
+    [34, 20, 19], [35, 16, 23], [36, 16, 23], [37, 22, 17],
+  ],
+  // frame 5
+  [
+    [16, 24, 7], [17, 24, 8], [18, 24, 8], [19, 24, 7], [20, 24, 10], [21, 24, 11],
+    [22, 24, 12], [23, 24, 13], [24, 24, 14], [25, 24, 15], [26, 24, 15], [27, 22, 18],
+    [28, 21, 19], [29, 19, 21], [30, 19, 21], [31, 18, 22], [32, 19, 21], [33, 21, 19],
+    [34, 17, 23], [35, 17, 23], [36, 23, 17], [37, 16, 24],
+  ],
+  // frame 6
+  [
+    [16, 23, 7], [17, 23, 7], [18, 23, 8], [19, 23, 8], [20, 23, 7], [21, 23, 10],
+    [22, 23, 11], [23, 23, 12], [24, 23, 13], [25, 23, 14], [26, 23, 15], [27, 21, 17],
+    [28, 21, 18], [29, 20, 19], [30, 18, 21], [31, 18, 21], [32, 17, 22], [33, 18, 21],
+    [34, 20, 19], [35, 16, 23], [36, 16, 23], [37, 22, 17],
+  ],
+  // frame 7
+  [
+    [16, 24, 7], [17, 24, 7], [18, 24, 8], [19, 24, 8], [20, 24, 7], [21, 24, 10],
+    [22, 24, 11], [23, 24, 12], [24, 24, 13], [25, 24, 14], [26, 24, 15], [27, 23, 16],
+    [28, 22, 18], [29, 21, 19], [30, 19, 21], [31, 19, 21], [32, 18, 22], [33, 19, 21],
+    [34, 21, 19], [35, 21, 19], [36, 17, 23], [37, 23, 17],
+  ],
+];
+
+const CAPE_SPANS: GarmentSpans = {
+  walk: [
+    [18, 22, 6], [19, 31, 8], [20, 22, 23], [21, 22, 23], [22, 22, 23], [23, 22, 23],
+    [24, 22, 23], [25, 24, 21], [26, 27, 18], [27, 29, 16], [28, 31, 14], [29, 34, 11],
+    [30, 36, 9], [31, 39, 6], [32, 41, 4], [33, 43, 2],
+  ],
+  sit: [
+    [23, 7, 18], [24, 7, 18], [25, 6, 20], [26, 6, 21], [27, 5, 5], [27, 22, 6], [28, 5, 5],
+    [28, 22, 6], [29, 5, 5], [29, 22, 7], [30, 5, 5], [30, 22, 8], [31, 5, 5], [31, 22, 8],
+    [32, 5, 5], [32, 22, 8], [33, 5, 5], [33, 22, 8], [34, 5, 5], [34, 22, 8], [35, 4, 6],
+    [35, 22, 8], [36, 4, 6], [37, 3, 7], [38, 3, 7], [39, 3, 7], [40, 3, 7],
+  ],
+  sleep: [
+    [1, 24, 3], [2, 24, 7], [3, 24, 12], [4, 24, 13], [5, 24, 14], [6, 24, 16], [7, 24, 17],
+    [8, 24, 18], [9, 24, 18], [10, 24, 18], [11, 32, 11], [12, 34, 10], [13, 36, 8],
+    [14, 38, 7], [15, 39, 6], [16, 41, 4], [17, 43, 2],
+  ],
+};
+
+const CAPE_SPANS_PLAY: ReadonlyArray<Spans> = [
+  // frame 0
+  [
+    [14, 24, 5], [15, 24, 6], [16, 24, 7], [17, 24, 7], [18, 24, 8], [19, 24, 8], [20, 24, 7],
+    [21, 24, 10], [22, 24, 11], [23, 24, 12], [24, 24, 13], [25, 26, 12], [26, 28, 11],
+    [27, 30, 9], [28, 33, 7], [29, 35, 6], [30, 37, 4], [31, 39, 2],
+  ],
+  // frame 1
+  [
+    [14, 24, 5], [15, 24, 6], [16, 24, 7], [17, 24, 7], [18, 24, 8], [19, 24, 8], [20, 24, 7],
+    [21, 24, 10], [22, 24, 11], [23, 24, 12], [24, 24, 13], [25, 26, 12], [26, 28, 11],
+    [27, 30, 9], [28, 33, 7], [29, 35, 6], [30, 37, 4], [31, 39, 2],
+  ],
+  // frame 2
+  [
+    [14, 24, 5], [15, 24, 6], [16, 24, 7], [17, 24, 7], [18, 24, 8], [19, 24, 8], [20, 24, 7],
+    [21, 24, 10], [22, 24, 11], [23, 24, 12], [24, 24, 13], [25, 26, 12], [26, 28, 11],
+    [27, 30, 9], [28, 33, 7], [29, 35, 6], [30, 37, 4], [31, 39, 2],
+  ],
+  // frame 3
+  [
+    [14, 23, 5], [15, 23, 6], [16, 23, 7], [17, 23, 7], [18, 23, 8], [19, 23, 8], [20, 23, 7],
+    [21, 23, 10], [22, 23, 11], [23, 23, 12], [24, 23, 13], [25, 25, 12], [26, 27, 11],
+    [27, 29, 9], [28, 32, 7], [29, 34, 6], [30, 36, 4], [31, 38, 2],
+  ],
+  // frame 4
+  [
+    [14, 23, 5], [15, 23, 6], [16, 23, 7], [17, 23, 7], [18, 23, 8], [19, 23, 8], [20, 23, 7],
+    [21, 23, 10], [22, 23, 11], [23, 23, 12], [24, 23, 13], [25, 25, 12], [26, 27, 11],
+    [27, 29, 9], [28, 32, 7], [29, 34, 6], [30, 36, 4], [31, 38, 2],
+  ],
+  // frame 5
+  [
+    [14, 24, 6], [15, 24, 7], [16, 24, 7], [17, 24, 8], [18, 24, 8], [19, 24, 7], [20, 24, 10],
+    [21, 24, 11], [22, 24, 12], [23, 24, 13], [24, 24, 14], [25, 26, 13], [26, 28, 11],
+    [27, 30, 10], [28, 33, 8], [29, 35, 6], [30, 37, 4], [31, 39, 2],
+  ],
+  // frame 6
+  [
+    [14, 23, 5], [15, 23, 6], [16, 23, 7], [17, 23, 7], [18, 23, 8], [19, 23, 8], [20, 23, 7],
+    [21, 23, 10], [22, 23, 11], [23, 23, 12], [24, 23, 13], [25, 25, 12], [26, 27, 11],
+    [27, 29, 9], [28, 32, 7], [29, 34, 6], [30, 36, 4], [31, 38, 2],
+  ],
+  // frame 7
+  [
+    [14, 24, 5], [15, 24, 6], [16, 24, 7], [17, 24, 7], [18, 24, 8], [19, 24, 8], [20, 24, 7],
+    [21, 24, 10], [22, 24, 11], [23, 24, 12], [24, 24, 13], [25, 26, 12], [26, 28, 11],
+    [27, 30, 9], [28, 33, 7], [29, 35, 6], [30, 37, 4], [31, 39, 2],
+  ],
+];
 
 function heartBow(a: Anchor): string {
   const x = a.hatX + 6;
@@ -456,9 +514,9 @@ function partyHat(a: Anchor): string {
   ].join("");
 }
 
-function bowtie(a: Anchor, pose: CatPose): string {
+function bowtie(a: Anchor): string {
   const x = a.neckX;
-  const y = pose === "sleep" ? a.neckY : a.neckY;
+  const y = a.neckY;
   return [
     rect(x - 1, y, 6, 5, "#8a6412"),
     rect(x, y + 1, 4, 3, "#f2c14e"),
