@@ -4,17 +4,40 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   detectFlourish,
+  withCheer,
   withCycled,
   withEdited,
+  withStatus,
 } from "@/lib/bingo";
 import { cueCat } from "@/lib/cat-cues";
+import { nextCheer } from "@/lib/cheers";
+import { sinceLastVisit, sinceLastVisitText } from "@/lib/news";
 import { otherPlayer } from "@/lib/players";
-import { nextStatus, progressCountLabel, statusFromFlags } from "@/lib/status";
+import {
+  nextStatus,
+  progressCountLabel,
+  statusFromFlags,
+  statusLabel,
+  type GoalStatus,
+} from "@/lib/status";
 import type { Flourish, GamePayload } from "@/lib/types";
 import { BingoCard } from "./BingoCard";
 import { Countdown } from "./Countdown";
 import { Flourish as FlourishOverlay } from "./Flourish";
+import { NotifyButton } from "./NotifyButton";
 import { SiteHeader } from "./SiteHeader";
+import { YearRecap } from "./YearRecap";
+
+type UndoOffer = {
+  id: number;
+  position: number;
+  text: string;
+  from: GoalStatus;
+  to: GoalStatus;
+  doneAt: string | null;
+};
+
+const UNDO_MS = 10_000;
 
 export function GameScreen({ initial }: { initial: GamePayload }) {
   const router = useRouter();
@@ -30,6 +53,9 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
   const [fadingPosition, setFadingPosition] = useState<number | null>(null);
   const [shakingPosition, setShakingPosition] = useState<number | null>(null);
   const [warmingPosition, setWarmingPosition] = useState<number | null>(null);
+  const [undo, setUndo] = useState<UndoOffer | null>(null);
+  const [news, setNews] = useState<string | null>(null);
+  const undoId = useRef(0);
 
   const publish = useCallback((next: GamePayload) => {
     const previous = gameRef.current;
@@ -53,6 +79,47 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
   }, []);
 
   const expire = useCallback(() => setClockOver(true), []);
+
+  useEffect(() => {
+    const key = `bingo-last-seen-${initial.me}`;
+    let since: string | null = null;
+    try {
+      since = window.localStorage.getItem(key);
+    } catch {
+      // Private mode: no memory of the last visit.
+    }
+    const found = sinceLastVisit(initial, since);
+    const friendName = initial.cards[otherPlayer(initial.me)].displayName;
+    const show = window.setTimeout(() => {
+      if (found) setNews(sinceLastVisitText(friendName, found));
+    }, 0);
+    const remember = () => {
+      try {
+        window.localStorage.setItem(key, new Date().toISOString());
+      } catch {
+        // Ignore.
+      }
+    };
+    const onHide = () => {
+      if (document.hidden) remember();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", remember);
+    return () => {
+      window.clearTimeout(show);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", remember);
+      remember();
+    };
+  }, [initial]);
+
+  useEffect(() => {
+    if (!undo) return;
+    const id = window.setTimeout(() => {
+      setUndo((current) => (current?.id === undo.id ? null : current));
+    }, UNDO_MS);
+    return () => window.clearTimeout(id);
+  }, [undo]);
 
   useEffect(() => {
     if (!flourish) return;
@@ -140,6 +207,7 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
           >
             Log out
           </button>
+          <NotifyButton />
         </div>
       </SiteHeader>
 
@@ -159,6 +227,43 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
         <p className="alert" role="alert">
           {error}
         </p>
+      ) : null}
+
+      {news ? (
+        <div className="news-bar" role="status">
+          <p>{news}</p>
+          <button type="button" className="pixel-btn ghost" onClick={() => setNews(null)}>
+            Got it
+          </button>
+        </div>
+      ) : null}
+
+      {undo && !seasonOver ? (
+        <div className="undo-bar" role="status">
+          <p>
+            <span className="undo-goal">{undo.text}</span> is now{" "}
+            {statusLabel(undo.to).toLowerCase()}.
+          </p>
+          <button
+            type="button"
+            className="pixel-btn gold"
+            onClick={() => {
+              const offer = undo;
+              setUndo(null);
+              void mutate(
+                {
+                  action: "set",
+                  position: offer.position,
+                  status: offer.from,
+                  doneAt: offer.doneAt,
+                },
+                withStatus(gameRef.current, offer.position, offer.from, offer.doneAt),
+              );
+            }}
+          >
+            Undo
+          </button>
+        </div>
       ) : null}
 
       <div className="tabs" role="tablist" aria-label="Cards">
@@ -208,6 +313,17 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
               goal?.inProgress ?? false,
             );
             const upcoming = nextStatus(current);
+            if (goal) {
+              undoId.current += 1;
+              setUndo({
+                id: undoId.current,
+                position,
+                text: goal.text,
+                from: current,
+                to: upcoming,
+                doneAt: goal.doneAt,
+              });
+            }
             if (upcoming === "in_progress") {
               setWarmingPosition(position);
               window.setTimeout(() => {
@@ -244,8 +360,19 @@ export function GameScreen({ initial }: { initial: GamePayload }) {
           onEdit={() => undefined}
           onToggle={() => undefined}
           onReset={async () => undefined}
+          onCheer={(position) => {
+            const friendCard = gameRef.current.cards[otherPlayer(gameRef.current.me)];
+            const current = friendCard.cheers?.find((item) => item.position === position)?.emoji;
+            const emoji = nextCheer(current);
+            void mutate(
+              { action: "cheer", position, emoji },
+              withCheer(gameRef.current, position, emoji),
+            );
+          }}
         />
       </div>
+
+      <YearRecap game={lockedGame} />
 
       {flourish ? (
         <FlourishOverlay flourish={flourish} onDismiss={() => setFlourish(null)} />
