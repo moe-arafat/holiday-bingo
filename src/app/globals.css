@@ -399,6 +399,28 @@ html[data-theme="christmas"] .xmas-tree {
   scale: 0.75;
 }
 
+.pixel-cat-bubble {
+  position: absolute;
+  left: 0;
+  bottom: 80px;
+  opacity: 0;
+  font-family: var(--font-display), monospace;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--red);
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.pixel-cat-bubble[data-bubble="sparkle"] {
+  color: var(--gold);
+}
+
+.pixel-cat-bubble[data-bubble="alert"] {
+  color: var(--gold);
+  font-size: 18px;
+}
+
 .shell {
   position: relative;
   z-index: 2;
