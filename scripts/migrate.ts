@@ -16,6 +16,10 @@ async function main(): Promise<void> {
     return;
   }
 
+  try {
+    const endpoint = new URL(process.env.DATABASE_URL).hostname.split(".")[0];
+    console.log(`Database endpoint: ${endpoint}`);
+  } catch {}
   const { runMigration } = await import("../src/lib/migrate");
   await runMigration();
   console.log("Database schema is ready.");
